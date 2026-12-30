@@ -11,13 +11,7 @@ import {
   layerGroup,
 } from "leaflet";
 import "leaflet/dist/leaflet.css";
-import "maplibre-gl/dist/maplibre-gl.css";
-import { maplibreGL } from "@maplibre/maplibre-gl-leaflet";
-import { setWorkerUrl } from "maplibre-gl";
-import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import type { Branch } from "./lib/branches";
-
-setWorkerUrl(workerUrl);
 import { DEFAULT_MAP_CENTER, type Point, type RoutePreview } from "./lib/visit";
 
 export default function VisitMap({
@@ -56,60 +50,31 @@ export default function VisitMap({
       zoomControl: true,
     }).setView(DEFAULT_MAP_CENTER, 13);
     instance.current = view;
-    const raster = import.meta.env.VITE_MAP_TILE_URL;
-    const installRaster = () => {
-      const base = tileLayer(
-        raster || "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
-        {
-          maxZoom: 19,
-          attribution:
-            '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-        },
-      );
-      let loaded = 0;
-      base.on("loading", () => {
-        loaded = 0;
-      });
-      base.on("tileload", () => {
-        loaded++;
-        setTilesUnavailable(false);
-      });
-      base.on("load", () => setTilesUnavailable(loaded === 0));
-      base.addTo(view);
-    };
-    let fallbackTimer: ReturnType<typeof setTimeout> | undefined;
-    if (raster) installRaster();
-    else {
-      let vector: ReturnType<typeof maplibreGL> | undefined;
-      try {
-        vector = maplibreGL({
-          style: "https://tiles.openfreemap.org/styles/liberty",
-          attributionControl: false,
-        });
-        vector.addTo(view);
-        const credit =
-          '<a href="https://openfreemap.org/">OpenFreeMap</a> · <a href="https://www.openmaptiles.org/">© OpenMapTiles</a> · <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a>';
-        view.attributionControl?.addAttribution(credit);
-        const gl = vector.getMaplibreMap();
-        fallbackTimer = setTimeout(() => {
-          if (!gl.isStyleLoaded()) {
-            vector?.remove();
-            view.attributionControl?.removeAttribution(credit);
-            installRaster();
-          }
-        }, 7000);
-        gl.once("load", () => clearTimeout(fallbackTimer));
-      } catch {
-        vector?.remove();
-        installRaster();
-      }
-    }
+    const base = tileLayer(
+      import.meta.env.VITE_MAP_TILE_URL ||
+        "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+      {
+        maxZoom: 19,
+        referrerPolicy: "strict-origin-when-cross-origin",
+        attribution:
+          '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+      },
+    );
+    let loaded = 0;
+    base.on("loading", () => {
+      loaded = 0;
+    });
+    base.on("tileload", () => {
+      loaded++;
+      setTilesUnavailable(false);
+    });
+    base.on("load", () => setTilesUnavailable(loaded === 0));
+    base.addTo(view);
     features.current = layerGroup().addTo(view);
     view.on("click", (event) =>
       pick.current?.([event.latlng.lat, event.latlng.wrap().lng]),
     );
     return () => {
-      clearTimeout(fallbackTimer);
       view.remove();
       instance.current = undefined;
       features.current = undefined;
