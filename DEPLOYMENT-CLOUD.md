@@ -55,7 +55,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Khôi phục thất bại. Giữ nguyên Postg
 
 ## 3. Triển khai backend trên Render
 
-1. Trong Render chọn **New → Blueprint**, liên kết repo GitHub và dùng `render.yaml` ở gốc. Cấu hình tạo một Web Service Docker tên `zentea-api` tại Singapore, gói Starter có trả phí và ổ đĩa 1 GB. Xem giá hiển thị trên Render trước khi tạo. Image chạy Laravel, queue worker và Reverb cùng một dịch vụ. Dùng một instance để WebSocket và ổ đĩa hoạt động theo cấu hình này. [Render Blueprint](https://render.com/docs/blueprint-spec), [WebSockets trên Render](https://render.com/docs/websocket)
+1. Trong Render chọn **New → Blueprint**, liên kết repo GitHub và dùng `render.yaml` ở gốc. Cấu hình tạo Web Service Docker tên `zentea-api` tại Singapore, gói **Free**. Laravel, queue worker và Reverb chạy cùng một dịch vụ. Ảnh và CV mới được lưu trong PostgreSQL vì filesystem của Render Free mất dữ liệu khi dịch vụ khởi động lại. Gói này có thể ngủ khi không có truy cập. Cấu hình cloud tạm dừng nhận đơn để dùng cho kiểm thử. [Render Free](https://render.com/docs/free), [WebSockets trên Render](https://render.com/docs/websocket)
 2. Điền biến sau. Lấy `APP_KEY` mới bằng `docker compose exec -T app php artisan key:generate --show` trên máy nếu bắt đầu với database mới. Lưu giá trị thẳng vào Render.
 
 | Biến Render | Giá trị |
@@ -65,7 +65,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Khôi phục thất bại. Giữ nguyên Postg
 | `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` | Thông tin trong Aiven |
 | `REVERB_ALLOWED_ORIGINS` | Host frontend, ví dụ `zentea.vercel.app`, bỏ `https://`. Nếu dùng thêm domain, phân cách bằng dấu phẩy. |
 
-3. Trong dịch vụ Render, vào **Environment → Secret Files → Add Secret File**. Đặt tên `aiven-ca.pem` và dán nội dung CA tải từ Aiven. Blueprint sử dụng `DB_SSLMODE=verify-full` và đường dẫn `/etc/secrets/aiven-ca.pem`. Nếu lần deploy đầu đã chạy trước khi thêm CA, deploy lại sau khi lưu file. Lệnh pre-deploy tự chạy migration. [Biến môi trường và secret files trên Render](https://render.com/docs/configure-environment-variables), [Lệnh pre-deploy](https://render.com/docs/deploys)
+3. Trong dịch vụ Render, vào **Environment → Secret Files → Add Secret File**. Đặt tên `aiven-ca.pem` và dán nội dung CA tải từ Aiven. Blueprint sử dụng `DB_SSLMODE=verify-full` và đường dẫn `/etc/secrets/aiven-ca.pem`. Nếu lần deploy đầu đã chạy trước khi thêm CA, deploy lại sau khi lưu file. Container chạy migration trước khi khởi động Laravel và Reverb. Với bản sao dữ liệu, khôi phục vào Aiven trước khi kết nối dịch vụ Render. [Biến môi trường và secret files trên Render](https://render.com/docs/configure-environment-variables)
 4. Mở `https://<backend>.onrender.com/up` để kiểm tra dịch vụ, rồi kiểm tra `/api/categories` xem backend đã đọc được database chưa. Nếu dùng database trống, mở **Shell** trên Render, chạy các seeder thực đơn theo thứ tự bên dưới rồi tạo admin. Nếu đã khôi phục database từ bản sao, bỏ qua phần seed và giữ dữ liệu đã nhập.
 
 ```sh

@@ -117,7 +117,7 @@ class CatalogController extends Controller
         abort_unless(Order::where('user_id', $r->user()->id)->where('status', 'completed')->whereHas('items', fn ($q) => $q->whereIn('product_id', $productIds))->exists(), 403, 'Bạn cần hoàn tất đơn mua sản phẩm này để đánh giá.');
         abort_if(Review::where('user_id', $r->user()->id)->whereIn('product_id', $productIds)->exists(), 422, 'Bạn đã đánh giá sản phẩm này.');
         if ($r->hasFile('image')) {
-            $data['image'] = '/storage/'.$r->file('image')->store('reviews', 'public');
+            $data['image'] = '/storage/'.\App\Support\Uploads::store($r->file('image'), 'reviews', 'public');
         }
         $review = Review::create($data + ['user_id' => $r->user()->id, 'product_id' => $product->id]);
         event(new ShopEvent('NewReviewSubmitted', ['id' => $review->id], ['admin.reviews']));

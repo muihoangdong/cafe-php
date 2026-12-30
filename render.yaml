@@ -3,16 +3,11 @@ services:
     name: zentea-api
     runtime: docker
     region: singapore
-    plan: starter
+    plan: free
     rootDir: backend
     dockerfilePath: ./Dockerfile.render
     dockerContext: .
     healthCheckPath: /up
-    preDeployCommand: php artisan migrate --force
-    disk:
-      name: zentea-uploads
-      mountPath: /var/www/html/storage/app
-      sizeGB: 1
     envVars:
       - key: PORT
         value: "10000"
@@ -76,3 +71,9 @@ services:
         value: "true"
       - key: SALES_ORDER_EMAILS
         value: "false"
+      - key: SALES_CHECKOUT_ENABLED
+        value: "false"
+      - key: AUTH_BLOCK_DEMO_ACCOUNTS
+        value: "true"
+      - key: UPLOADS_IN_DATABASE
+        value: "true"

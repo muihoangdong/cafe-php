@@ -113,5 +113,6 @@ return [
     */
 
     'password_timeout' => env('AUTH_PASSWORD_TIMEOUT', 10800),
+    'block_demo_accounts' => env('AUTH_BLOCK_DEMO_ACCOUNTS', false),
 
 ];

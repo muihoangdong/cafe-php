@@ -25,6 +25,12 @@ class User extends Authenticatable
         return ['role' => 'integer', 'password' => 'hashed', 'is_blocked' => 'boolean'];
     }
 
+    public function accessBlocked(): bool
+    {
+        return $this->is_blocked || (config('auth.block_demo_accounts') &&
+            in_array(strtolower($this->email), ['admin@zentea.local', 'khach@zentea.local'], true));
+    }
+
     public function orders()
     {
         return $this->hasMany(Order::class);

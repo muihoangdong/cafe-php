@@ -11,4 +11,5 @@ if [ ! -e public/storage ]; then
   ln -s /var/www/html/storage/app/public public/storage
 fi
 
+php artisan migrate --force
 exec /usr/bin/supervisord -c /etc/supervisord.conf

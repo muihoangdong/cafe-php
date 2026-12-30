@@ -6,7 +6,7 @@ use App\Models\User;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
+use App\Support\Uploads;
 use Illuminate\Validation\ValidationException;
 use Throwable;
 
@@ -33,8 +33,7 @@ class JobApplicationController extends Controller
                 $userId = $request->user()->id;
                 abort_if(DB::table('job_applications')->where('user_id', $userId)->where('post_id', $post)->exists(), 422, 'Bạn đã gửi hồ sơ cho vị trí này.');
                 if ($request->hasFile('cv')) {
-                    $cvPath = $request->file('cv')->store('applications', 'local');
-                    abort_unless($cvPath, 500, 'Chưa lưu được CV. Vui lòng thử lại.');
+                    $cvPath = Uploads::store($request->file('cv'), 'applications', 'local');
                 }
 
                 return DB::table('job_applications')->insertGetId([
@@ -52,7 +51,7 @@ class JobApplicationController extends Controller
             });
         } catch (Throwable $error) {
             if ($cvPath) {
-                Storage::disk('local')->delete($cvPath);
+                Uploads::removeFailedCv($cvPath);
             }
             if ($error instanceof UniqueConstraintViolationException) {
                 abort(422, 'Bạn đã gửi hồ sơ cho vị trí này.');
@@ -91,13 +90,9 @@ class JobApplicationController extends Controller
             $application && ($application->user_id === $request->user()->id || $request->user()->role === User::ROLE_ADMIN),
             404
         );
-        abort_unless($application->cv_path && Storage::disk('local')->exists($application->cv_path), 404);
+        abort_unless($application->cv_path, 404);
 
-        return Storage::disk('local')->download($application->cv_path, 'CV-ZenTea-'.$id.'.pdf', [
-            'Content-Type' => 'application/pdf',
-            'Cache-Control' => 'private, no-store',
-            'X-Content-Type-Options' => 'nosniff',
-        ]);
+        return Uploads::downloadCv($application->cv_path, (int) $id);
     }
 
     public function review(Request $request, int $id)

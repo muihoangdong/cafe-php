@@ -104,7 +104,7 @@ class AuthController extends Controller
             }
             event(new ShopEvent('NewCustomerRegistered', ['id' => $user->id, 'name' => $user->name], ['admin.customers']));
         }
-        if ($user->is_blocked || $user->role !== User::ROLE_USER) {
+        if ($user->accessBlocked() || $user->role !== User::ROLE_USER) {
             return $failure();
         }
         $credentials = DB::transaction(fn () => $this->credentials($user));
@@ -131,7 +131,7 @@ class AuthController extends Controller
         $data = $r->validate(['email' => 'required|email', 'password' => 'required|string']);
         $user = User::where('email', $data['email'])->first();
         abort_unless($user && Hash::check($data['password'], $user->password), 422, 'Email hoặc mật khẩu chưa đúng.');
-        abort_if($user->is_blocked, 403, 'Tài khoản đã bị khóa.');
+        abort_if($user->accessBlocked(), 403, 'Tài khoản đã bị khóa.');
 
         return $this->credentials($user);
     }
@@ -153,7 +153,7 @@ class AuthController extends Controller
             $row = DB::table('refresh_tokens')->where('token', hash('sha256', $r->cookie('zentea_refresh', '')))->lockForUpdate()->first();
             abort_unless($row && now()->lessThan($row->expires_at), 401);
             $user = User::findOrFail($row->user_id);
-            abort_if($user->is_blocked, 403);
+            abort_if($user->accessBlocked(), 403);
             $user->tokens()->whereKey($row->access_token_id)->delete();
             DB::table('refresh_tokens')->where('id', $row->id)->delete();
 

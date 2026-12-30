@@ -15,6 +15,7 @@ class ShopSales
         $settings->restrict_delivery = app()->isProduction() || config('sales.restrict_delivery');
         $settings->demo_payments = self::demoPayments();
         $settings->bank_transfer = self::bankPayment() !== null;
+        $settings->accepting = $settings->accepting && config('sales.checkout_enabled', true);
 
         return $settings;
     }

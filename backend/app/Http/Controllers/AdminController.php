@@ -154,7 +154,7 @@ class AdminController extends Controller
     {
         $r->validate(['image' => 'required|image|mimes:jpg,jpeg,png,webp|max:5120']);
 
-        return ['url' => '/storage/'.$r->file('image')->store('images', 'public')];
+        return ['url' => '/storage/'.\App\Support\Uploads::store($r->file('image'), 'images', 'public')];
     }
 
     public function statistics(Request $r)

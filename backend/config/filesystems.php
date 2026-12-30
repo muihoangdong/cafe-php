@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'uploads_in_database' => env('UPLOADS_IN_DATABASE', false),
 
     /*
     |--------------------------------------------------------------------------
