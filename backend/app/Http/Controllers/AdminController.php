@@ -7,6 +7,7 @@ use App\Models\Category;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Product;
+use App\Models\ProductPriceChange;
 use App\Models\Review;
 use App\Models\Topping;
 use App\Models\User;
@@ -28,17 +29,18 @@ class AdminController extends Controller
 
     public function customers(Request $r)
     {
-        return User::where('role', 'customer')->withCount('orders')->when($r->search, fn ($q, $v) => $q->where('email', 'like', '%'.$v.'%'))->latest()->paginate(20);
+        return User::where('role', User::ROLE_USER)->withCount('orders')->when($r->search, fn ($q, $v) => $q->where('email', 'like', '%'.$v.'%'))->latest()->paginate(20);
     }
 
     public function customer(User $user)
     {
+        abort_unless($user->role===User::ROLE_USER,403);
         return $user->load(['orders' => fn ($q) => $q->with('items')->latest()]);
     }
 
     public function block(Request $r, User $user)
     {
-        abort_unless($user->role === 'customer', 403);
+        abort_unless($user->role === User::ROLE_USER, 403);
         $data = $r->validate(['is_blocked' => 'required|boolean']);
         $user->forceFill($data)->save();
         if ($user->is_blocked) {
@@ -75,18 +77,46 @@ class AdminController extends Controller
 
     public function products(Request $r)
     {
-        return Product::with(['variants', 'category'])->when($r->search, fn ($q, $v) => $q->whereRaw('LOWER(name) LIKE ?', ['%'.mb_strtolower($v).'%']))->when($r->category, fn ($q, $v) => $q->where('category_id', $v))->latest()->paginate(20);
+        return Product::with(['variants', 'category'])->whereHas('category', fn ($q) => $q->where('archived', false))->when($r->search, fn ($q, $v) => $q->whereRaw('LOWER(name) LIKE ?', ['%'.mb_strtolower($v).'%']))->when($r->category, fn ($q, $v) => $q->inCatalogCategory((int) $v))->latest()->paginate(20);
+    }
+
+    public function priceHistory(Product $product)
+    {
+        $ids = $product->mergedSources()->pluck('id')->push($product->id);
+
+        return ProductPriceChange::whereIn('product_id', $ids)->latest('changed_at')->latest('id')->paginate(10);
     }
 
     public function saveProduct(Request $r, ?Product $product = null)
     {
-        $data = $r->validate(['name' => 'required|string|max:150', 'description' => 'required|string|max:3000', 'category_id' => 'required|exists:categories,id', 'image' => 'nullable|string|max:1000', 'featured' => 'boolean', 'active' => 'boolean', 'variants' => 'required|array|min:1|max:3', 'variants.*.size' => 'required|distinct|in:S,M,L', 'variants.*.price' => 'required|integer|min:1000|max:10000000']);
+        $data = $r->validate(['name' => 'required|string|max:150', 'description' => 'required|string|max:3000', 'category_id' => 'required|exists:categories,id', 'image' => 'nullable|string|max:1000', 'featured' => 'boolean', 'active' => 'boolean', 'variants' => 'required|array|min:1|max:3', 'variants.*.size' => 'required|distinct|in:S,M,L,Phần', 'variants.*.price' => 'required|integer|min:1000|max:10000000', 'variants.*.volume_ml' => 'nullable|integer|min:1|max:5000', 'variants.*.image' => 'nullable|string|max:1000']);
 
-        return DB::transaction(function () use ($data, $product) {
+        $admin = $r->user();
+
+        return DB::transaction(function () use ($data, $product, $admin) {
             $product = $product ? Product::whereKey($product->id)->lockForUpdate()->firstOrFail() : new Product;
             $product->fill(collect($data)->except('variants')->all())->save();
             foreach ($data['variants'] as $variant) {
-                $product->variants()->updateOrCreate(['size' => $variant['size']], $variant);
+                $size = $product->variants()->firstOrNew(['size' => $variant['size']]);
+                $oldPrice = $size->price;
+                $size->price = (int) $variant['price'];
+                $priceChanged = $size->isDirty('price');
+                $size->forceFill(collect($variant)->only(['image', 'volume_ml'])->all());
+                if (! $size->isDirty()) {
+                    continue;
+                }
+
+                $size->save();
+                if ($oldPrice !== null && $priceChanged) {
+                    $product->priceChanges()->create([
+                        'size' => $size->size,
+                        'old_price' => $oldPrice,
+                        'new_price' => $size->price,
+                        'changed_at' => $size->price_updated_at,
+                        'changed_by' => $admin->id,
+                        'changed_by_name' => $admin->name,
+                    ]);
+                }
             }
 
             return $product->load('variants');
@@ -138,7 +168,7 @@ class AdminController extends Controller
         $completed = Order::where('status', 'completed');
         $range = (clone $completed)->whereBetween('completed_at', [$start, $now]);
 
-        return ['products' => Product::where('active', true)->count(), 'customers' => User::where('role', 'customer')->count(), 'orders' => Order::count(), 'pending' => Order::where('status', 'pending')->count(), 'pending_reviews' => Review::where('status', 'pending')->count(),
+        return ['products' => Product::where('active', true)->count(), 'customers' => User::where('role', User::ROLE_USER)->count(), 'orders' => Order::count(), 'pending' => Order::where('status', 'pending')->count(), 'pending_reviews' => Review::where('status', 'pending')->count(),
             'today' => (clone $completed)->whereBetween('completed_at', [$now->copy()->startOfDay(), $now])->sum('total'),
             'week' => (clone $completed)->whereBetween('completed_at', [$now->copy()->startOfWeek(), $now])->sum('total'),
             'month' => (clone $completed)->whereBetween('completed_at', [$now->copy()->startOfMonth(), $now])->sum('total'),

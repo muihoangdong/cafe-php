@@ -10,11 +10,113 @@ use App\Support\DrinkOptions;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
 
 class AuthController extends Controller
 {
+    public function googleAvailability()
+    {
+        return ['enabled' => $this->googleEnabled()];
+    }
+
+    private function googleEnabled(): bool
+    {
+        return filled(config('services.google.client_id')) &&
+            filled(config('services.google.client_secret')) &&
+            filled(config('services.google.redirect_uri'));
+    }
+
+    public function googleStart(Request $request)
+    {
+        abort_unless($this->googleEnabled(), 503);
+        $verifier = Str::random(64);
+        $challenge = rtrim(strtr(base64_encode(hash('sha256', $verifier, true)), '+/', '-_'), '=');
+        $query = http_build_query([
+            'client_id' => config('services.google.client_id'),
+            'redirect_uri' => config('services.google.redirect_uri'),
+            'response_type' => 'code',
+            'scope' => 'openid email profile',
+            'state' => hash('sha256', 'zentea-google:'.$verifier),
+            'code_challenge' => $challenge,
+            'code_challenge_method' => 'S256',
+        ]);
+
+        return redirect()->away('https://accounts.google.com/o/oauth2/v2/auth?'.$query)
+            ->withCookie(cookie('zentea_google', $verifier, 10, '/api/auth/google', null, $request->isSecure(), true, false, 'lax'));
+    }
+
+    public function googleCallback(Request $request)
+    {
+        $failure = fn (string $status = 'error') => redirect()->away('/login?google='.$status)
+            ->withoutCookie('zentea_google', '/api/auth/google');
+        $verifier = $request->cookie('zentea_google');
+        $state = $request->query('state');
+        $code = $request->query('code');
+        if (! $this->googleEnabled() || ! is_string($verifier) || ! is_string($state) ||
+            ! hash_equals(hash('sha256', 'zentea-google:'.$verifier), $state) ||
+            ! is_string($code) || blank($code) || strlen($code) > 2048) {
+            return $failure();
+        }
+
+        try {
+            $token = Http::asForm()->timeout(10)->post('https://oauth2.googleapis.com/token', [
+                'grant_type' => 'authorization_code',
+                'code' => $code,
+                'code_verifier' => $verifier,
+                'client_id' => config('services.google.client_id'),
+                'client_secret' => config('services.google.client_secret'),
+                'redirect_uri' => config('services.google.redirect_uri'),
+            ])->throw()->json('access_token');
+            if (! is_string($token) || blank($token)) {
+                return $failure();
+            }
+            $profile = Http::withToken($token)->timeout(10)
+                ->get('https://openidconnect.googleapis.com/v1/userinfo')->throw()->json();
+        } catch (\Illuminate\Http\Client\HttpClientException) {
+            return $failure();
+        }
+
+        $subject = data_get($profile, 'sub');
+        $email = data_get($profile, 'email');
+        if (! is_string($subject) || blank($subject) || strlen($subject) > 255 ||
+            ! is_string($email) || strlen($email) > 255 || ! filter_var($email, FILTER_VALIDATE_EMAIL) ||
+            data_get($profile, 'email_verified') !== true) {
+            return $failure();
+        }
+        $email = Str::lower($email);
+        $user = User::where('google_subject', $subject)->first();
+        if (! $user && User::whereRaw('LOWER(email) = ?', [$email])->exists()) {
+            return $failure('existing');
+        }
+        if (! $user) {
+            $name = data_get($profile, 'name');
+            try {
+                $user = new User([
+                    'name' => is_string($name) && filled($name) ? Str::limit(trim($name), 100, '') : 'Khách ZenTea',
+                    'email' => $email,
+                    'password' => Str::random(64),
+                ]);
+                $user->forceFill(['google_subject' => $subject, 'email_verified_at' => now()])->save();
+            } catch (\Illuminate\Database\UniqueConstraintViolationException) {
+                return $failure('existing');
+            }
+            event(new ShopEvent('NewCustomerRegistered', ['id' => $user->id, 'name' => $user->name], ['admin.customers']));
+        }
+        if ($user->is_blocked || $user->role !== User::ROLE_USER) {
+            return $failure();
+        }
+        $credentials = DB::transaction(fn () => $this->credentials($user));
+        $response = redirect()->away('/login?google=success')
+            ->withoutCookie('zentea_google', '/api/auth/google');
+        foreach ($credentials->headers->getCookies() as $cookie) {
+            $response->withCookie($cookie);
+        }
+
+        return $response;
+    }
+
     public function register(Request $r)
     {
         $data = $r->validate(['name' => 'required|string|max:100', 'email' => 'required|email|unique:users', 'password' => 'required|string|min:8|confirmed']);
@@ -119,7 +221,7 @@ class AuthController extends Controller
             $v = $variants->get($item['variant_id']);
             $chosen = collect($item['topping_ids'])->map(fn ($id) => $toppings->get($id))->filter()->values();
 
-            return $v && $v->product->active ? [['variant_id' => $v->id, 'quantity' => $item['quantity'], 'product_id' => $v->product_id, 'name' => $v->product->name, 'size' => $v->size, 'price' => $v->price, 'image' => $v->product->image, 'sugar' => $item['sugar'], 'ice' => $item['ice'], 'toppings' => $chosen]] : [];
+            return $v && $v->product->active ? [['variant_id' => $v->id, 'quantity' => $item['quantity'], 'product_id' => $v->product_id, 'name' => $v->product->name, 'size' => $v->size, 'price' => $v->price, 'image' => $v->image ?: $v->product->image, 'sugar' => $item['sugar'], 'ice' => $item['ice'], 'toppings' => $chosen]] : [];
         })->values()];
     }
 }

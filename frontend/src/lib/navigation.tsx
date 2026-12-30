@@ -1,5 +1,39 @@
-import { useEffect, useLayoutEffect, type ReactNode } from "react";
-import { useLocation, useNavigationType } from "react-router-dom";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
+import {
+  useLocation,
+  useNavigationType,
+  useSearchParams,
+} from "react-router-dom";
+
+/** Giữ bộ lọc trong mục lịch sử hiện tại, chỉ thêm một mục khi đổi trang. */
+export function useListParams() {
+  const [params, setParams] = useSearchParams();
+  const { state } = useLocation();
+  const n = Number(params.get("page"));
+  const page = Number.isSafeInteger(n) && n > 0 ? n : 1;
+  function setPage(value: number) {
+    const next = new URLSearchParams(params);
+    if (value > 1) next.set("page", String(value));
+    else next.delete("page");
+    setParams(next, { state });
+  }
+  function filter(name: string, fallback = "", privateValue = false) {
+    const raw: unknown = privateValue ? state?.[name] : params.get(name);
+    const value = typeof raw === "string" && raw ? raw : fallback;
+    function update(input: string) {
+      const next = new URLSearchParams(params);
+      if (!privateValue && input && input !== fallback) next.set(name, input);
+      else next.delete(name);
+      next.delete("page");
+      setParams(next, {
+        replace: true,
+        state: privateValue ? { ...state, [name]: input } : state,
+      });
+    }
+    return [value, update] as const;
+  }
+  return { page, setPage, filter };
+}
 
 const STORE = "zentea-scroll";
 const positions: Record<string, number> = (() => {
@@ -25,32 +59,39 @@ export function useScrollMemory() {
   const location = useLocation();
   const type = useNavigationType();
 
-  useEffect(() => {
-    if ("scrollRestoration" in history) history.scrollRestoration = "manual";
-  }, []);
+  const lastKey = useRef(location.key);
 
-  useEffect(() => {
-    let frame = 0;
+  useLayoutEffect(() => {
+    if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+    if (type === "REPLACE") delete positions[lastKey.current];
+    lastKey.current = location.key;
     const save = () => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => {
-        positions[location.key] = Math.round(window.scrollY);
-        sessionStorage.setItem(STORE, JSON.stringify(positions));
-      });
+      positions[location.key] = window.scrollY;
     };
+    const persist = () => {
+      try {
+        sessionStorage.setItem(STORE, JSON.stringify(positions));
+      } catch {
+        // Trình duyệt có thể chặn lưu trữ. Back/Forward vẫn dùng bộ nhớ trong tab.
+      }
+    };
+    if (type === "REPLACE") save();
     window.addEventListener("scroll", save, { passive: true });
+    window.addEventListener("click", save, true);
+    window.addEventListener("pagehide", persist);
     return () => {
       window.removeEventListener("scroll", save);
-      cancelAnimationFrame(frame);
+      window.removeEventListener("click", save, true);
+      window.removeEventListener("pagehide", persist);
+      persist();
     };
-  }, [location.key]);
+  }, [location.key, type]);
 
   useLayoutEffect(() => {
     if (type === "REPLACE") return;
     const anchor = location.hash ? location.hash.slice(1) : "";
-    // Link có #mục thì ưu tiên cuộn tới mục đó.
-    const target =
-      type === "POP" && !anchor ? positions[location.key] : undefined;
+    // Ưu tiên vị trí đã xem khi quay lại, kể cả khi đường dẫn có #mục.
+    const target = type === "POP" ? positions[location.key] : undefined;
     if (target === undefined && !anchor) {
       window.scrollTo(0, 0);
       return;
@@ -75,7 +116,8 @@ export function useScrollMemory() {
       if (!ready && performance.now() - started < 2000)
         frame = requestAnimationFrame(tick);
     };
-    tick();
+    // Đợi trình duyệt hoàn tất chuyển mục lịch sử trước khi khôi phục vị trí.
+    frame = requestAnimationFrame(tick);
     return () => {
       stop();
       events.forEach((e) => window.removeEventListener(e, stop));
@@ -86,8 +128,12 @@ export function useScrollMemory() {
 /** Hiệu ứng hiện dần khi đổi trang. */
 export function PageTransition({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
+  const back = useNavigationType() === "POP";
   return (
-    <div key={pathname} className="page-transition">
+    <div
+      key={pathname}
+      className={back ? "page-transition returning" : "page-transition"}
+    >
       {children}
     </div>
   );

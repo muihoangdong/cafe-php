@@ -6,23 +6,17 @@ use Illuminate\Database\Eloquent\Model;
 
 class Ingredient extends Model
 {
-    protected $guarded = ['id'];
+    protected $fillable = ['name', 'unit', 'active'];
 
-    protected $appends = ['low'];
+    protected $hidden = ['stock', 'min_stock'];
 
     protected function casts(): array
     {
-        return ['stock' => 'float', 'min_stock' => 'float', 'active' => 'boolean'];
+        return ['active' => 'boolean'];
     }
 
     public function importItems()
     {
         return $this->hasMany(IngredientImportItem::class);
-    }
-
-    /** Tồn kho đã xuống tới mức cảnh báo. */
-    public function getLowAttribute(): bool
-    {
-        return $this->active && $this->stock <= $this->min_stock;
     }
 }

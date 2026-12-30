@@ -1,3 +1,4 @@
+import { isAdmin } from "./lib/permissions";
 import {
   createContext,
   useContext,
@@ -13,7 +14,6 @@ import { useAuth } from "./lib/store";
 import { statusLabel } from "./lib/api";
 import type { Order } from "./types";
 const LiveContext = createContext({
-  staffCount: 0,
   connected: false,
   sound: false,
   toggleSound: () => {},
@@ -37,7 +37,6 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
   const client = useQueryClient();
   const [connected, setConnected] = useState(false);
   const [sound, setSound] = useState(false);
-  const [staffCount, setStaffCount] = useState(0);
   const seen = useRef(new Set<string>());
   useEffect(() => {
     if (!user || !token) return;
@@ -50,6 +49,8 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
     connection.bind("disconnected", () => setConnected(false));
     connection.bind("unavailable", () => setConnected(false));
     const invalidate = () => {
+      void client.invalidateQueries({ queryKey: ["notices"] });
+      void client.invalidateQueries({ queryKey: ["membership"] });
       void client.invalidateQueries({ queryKey: ["orders"] });
       void client.invalidateQueries({ queryKey: ["admin"] });
     };
@@ -68,26 +69,13 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
           : "Đơn #" +
               event.order.code +
               " · " +
-              statusLabel[event.order.status],
+              (event.order.ready_at && event.order.status === "preparing"
+                ? "Đã pha xong"
+                : statusLabel[event.order.status]),
       );
       if (fresh && sound) beep();
     };
-    if (user.role === "admin") {
-      const staff = new Set<number>();
-      echo
-        .join("store.staff")
-        .here((users: { id: number }[]) => {
-          users.forEach((u) => staff.add(u.id));
-          setStaffCount(staff.size);
-        })
-        .joining((u: { id: number }) => {
-          staff.add(u.id);
-          setStaffCount(staff.size);
-        })
-        .leaving((u: { id: number }) => {
-          staff.delete(u.id);
-          setStaffCount(staff.size);
-        });
+    if (isAdmin(user.role)) {
       echo
         .private("admin.orders")
         .listen(".NewOrderPlaced", (e: { order: Order }) => orderEvent(e, true))
@@ -110,7 +98,6 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
     return () => {
       echo.disconnect();
       setConnected(false);
-      setStaffCount(0);
     };
   }, [user?.id, user?.role, token, client, sound]);
   function toggleSound() {
@@ -119,7 +106,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
     setSound(!sound);
   }
   return (
-    <LiveContext.Provider value={{ connected, sound, toggleSound, staffCount }}>
+    <LiveContext.Provider value={{ connected, sound, toggleSound }}>
       {children}
     </LiveContext.Provider>
   );
@@ -131,6 +118,7 @@ export function useProductRealtime(id: string | undefined) {
     const echo = createEcho(null);
     echo.channel("product." + id).listen(".ReviewApproved", () => {
       void client.invalidateQueries({ queryKey: ["product", id] });
+      void client.invalidateQueries({ queryKey: ["products", "discovery"] });
     });
     return () => {
       echo.leave("product." + id);

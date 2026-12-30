@@ -52,6 +52,8 @@ return [
     |
     */
 
+    'frontend_url' => env('FRONTEND_URL', env('APP_URL', 'http://localhost:5173')),
+
     'url' => env('APP_URL', 'http://localhost'),
 
     /*

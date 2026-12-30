@@ -1,0 +1,70 @@
+name: zentea-production
+x-backend: &backend
+  build: ./backend
+  env_file: .env.production
+  volumes:
+    - ./backend:/var/www/html
+    - production-vendor:/var/www/html/vendor
+    - ./docker/php.ini:/usr/local/etc/php/conf.d/zentea.ini:ro
+    - ./docker/php-fpm.conf:/usr/local/etc/php-fpm.d/zz-zentea.conf:ro
+  depends_on:
+    postgres:
+      condition: service_healthy
+    redis:
+      condition: service_started
+  restart: unless-stopped
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: zentea
+      POSTGRES_USER: zentea
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
+    volumes:
+      - production-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "zentea", "-d", "zentea"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+    restart: unless-stopped
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+  app:
+    <<: *backend
+  queue:
+    <<: *backend
+    command: php artisan queue:work --tries=3 --timeout=60 --sleep=1
+  reverb:
+    <<: *backend
+    command: php artisan reverb:start --host=0.0.0.0 --port=8080
+  nginx:
+    image: nginx:alpine
+    volumes:
+      - ./backend:/var/www/html:ro
+      - ./docker/nginx.production.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on: [app]
+    restart: unless-stopped
+  edge:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.web
+      args:
+        VITE_REVERB_APP_KEY: ${REVERB_APP_KEY:?Set REVERB_APP_KEY}
+    environment:
+      ZENTEA_DOMAIN: ${ZENTEA_DOMAIN:?Set ZENTEA_DOMAIN}
+    ports:
+      - '80:80'
+      - '443:443'
+    volumes:
+      - certificates:/data
+      - caddy-config:/config
+    depends_on: [nginx, reverb]
+    restart: unless-stopped
+volumes:
+  production-db:
+  production-vendor:
+  certificates:
+  caddy-config:

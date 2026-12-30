@@ -1,6 +1,12 @@
-import { useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { isAdmin } from "./lib/permissions";
+import { useEffect, useRef, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  Link,
+  useNavigate,
+  useSearchParams,
+  useLocation,
+} from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -21,8 +27,33 @@ export function AuthPage({
   mode?: "login" | "register" | "forgot" | "reset";
 }) {
   const navigate = useNavigate();
+  const { state } = useLocation();
+  const returnTo =
+    [
+      "/feedback?topic=event",
+      "/feedback?topic=career",
+      "/membership",
+      "/events/register",
+      "/events/requests",
+      "/applications",
+    ].find((path) => path === state?.returnTo) ||
+    (typeof state?.returnTo === "string" &&
+    (/^\/feedback\?topic=career&position=[A-Za-z0-9%.!~*'()_-]+$/.test(
+      state.returnTo,
+    ) ||
+      /^\/careers\/\d+\/apply$/.test(state.returnTo))
+      ? state.returnTo
+      : undefined);
   const client = useQueryClient();
   const [params] = useSearchParams();
+  const googleResult = params.get("google");
+  const googleStarted = useRef(false);
+  const google = useQuery({
+    queryKey: ["google-login"],
+    queryFn: async () =>
+      (await api.get<{ enabled: boolean }>("/auth/google")).data.enabled,
+    enabled: mode === "login" || mode === "register",
+  });
   const [notice, setNotice] = useState("");
   const {
     register,
@@ -37,6 +68,47 @@ export function AuthPage({
       password_confirmation: "",
     },
   });
+  async function finishLogin(
+    data: { user: User; token: string },
+    target = returnTo,
+  ) {
+    client.clear();
+    useAuth.getState().set(data.user, data.token);
+    try {
+      const remote = (await api.get<{ items: CartItem[] }>("/cart")).data.items;
+      useCart.getState().replace(mergeCart(useCart.getState().items, remote));
+      await api.put("/cart", { items: cartPayload(useCart.getState().items) });
+    } catch {
+      toast("Đã đăng nhập. Giỏ hàng trên thiết bị vẫn được giữ.");
+    }
+    navigate(target || (isAdmin(data.user.role) ? "/admin" : "/menu"), {
+      replace: !!target || googleResult === "success",
+    });
+  }
+  useEffect(() => {
+    if (mode !== "login" || googleResult !== "success" || googleStarted.current)
+      return;
+    googleStarted.current = true;
+    const target = sessionStorage.getItem("zentea-google-return");
+    sessionStorage.removeItem("zentea-google-return");
+    void fetch("/api/auth/refresh", {
+      method: "POST",
+      headers: { "X-Zentea-Client": "web", Accept: "application/json" },
+    })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("Google sign-in failed");
+        await finishLogin(
+          await response.json(),
+          target?.startsWith("/") &&
+            !target.startsWith("//") &&
+            !target.includes("\\")
+            ? target
+            : undefined,
+        );
+      })
+      .catch(() => navigate("/login?google=error", { replace: true }));
+  }, [googleResult, mode]);
+
   async function submit(values: Fields) {
     try {
       if (mode === "forgot" || mode === "reset") {
@@ -51,19 +123,7 @@ export function AuthPage({
         "/auth/" + mode,
         values,
       );
-      client.clear();
-      useAuth.getState().set(data.user, data.token);
-      try {
-        const remote = (await api.get<{ items: CartItem[] }>("/cart")).data
-          .items;
-        useCart.getState().replace(mergeCart(useCart.getState().items, remote));
-        await api.put("/cart", {
-          items: cartPayload(useCart.getState().items),
-        });
-      } catch {
-        toast("Đã đăng nhập. Giỏ hàng trên thiết bị vẫn được giữ.");
-      }
-      navigate(data.user.role === "admin" ? "/admin" : "/menu");
+      await finishLogin(data);
     } catch (e) {
       toast.error(message(e));
     }
@@ -88,6 +148,18 @@ export function AuthPage({
         <span className="eyebrow">GÓC NHỎ CỦA BẠN</span>
         <h1>{titles[mode]}</h1>
         <p className="muted">Một ly nước ngon đang chờ bạn ở Zentea.</p>
+        {googleResult === "error" && (
+          <p role="alert">Không thể đăng nhập Google. Vui lòng thử lại.</p>
+        )}
+        {googleResult === "existing" && (
+          <p role="alert">
+            Email này đã có tài khoản ZenTea. Vui lòng đăng nhập bằng mật khẩu
+            hiện tại.
+          </p>
+        )}
+        {googleResult === "success" && (
+          <p role="status">Đang hoàn tất đăng nhập Google…</p>
+        )}
         {notice ? (
           <div className="notice">{notice}</div>
         ) : (
@@ -138,15 +210,33 @@ export function AuthPage({
             </button>
           </>
         )}
+        {google.data && (mode === "login" || mode === "register") && (
+          <a
+            className="btn light"
+            href="/api/auth/google/start"
+            onClick={() => {
+              sessionStorage.setItem("zentea-google-return", returnTo || "");
+            }}
+          >
+            Tiếp tục với Google
+          </a>
+        )}
         {mode === "login" ? (
           <>
             <Link to="/forgot-password">Quên mật khẩu?</Link>
             <p>
-              Chưa có tài khoản? <Link to="/register">Đăng ký</Link>
+              Chưa có tài khoản?{" "}
+              <Link to="/register" state={{ returnTo }}>
+                {" "}
+                Đăng ký
+              </Link>
             </p>
           </>
         ) : (
-          <Link to="/login">Về đăng nhập</Link>
+          <Link to="/login" state={{ returnTo }}>
+            {" "}
+            Về đăng nhập
+          </Link>
         )}
       </form>
     </div>
@@ -186,7 +276,19 @@ export function Profile() {
   return (
     <div className="section narrow">
       <h1>Hồ sơ của tôi</h1>
-      <p><Link className="text-link" to="/orders">Xem đơn hàng của tôi</Link></p>
+      <p>
+        <Link to="/membership">Thẻ thành viên</Link> ·{" "}
+        <Link to="/notices">Thông báo</Link> ·{" "}
+        <Link to="/addresses">Sổ địa chỉ</Link> ·{" "}
+        <Link to="/events/requests">Yêu cầu sự kiện</Link> ·{" "}
+        <Link to="/applications">Hồ sơ ứng tuyển</Link> ·{" "}
+        <Link to="/feedback">Phản hồi</Link>
+      </p>
+      <p>
+        <Link className="text-link" to="/orders">
+          Xem đơn hàng của tôi
+        </Link>
+      </p>
       <form className="panel form-grid" onSubmit={save}>
         <label>
           Họ tên

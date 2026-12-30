@@ -1,3 +1,17 @@
+import { FileCheck2 } from "lucide-react";
+import { Newspaper, BriefcaseBusiness, CalendarCheck } from "lucide-react";
+import {
+  Settings,
+  ChartColumn,
+  MessagesSquare,
+  BadgePercent,
+} from "lucide-react";
+import {
+  ScrollText,
+  Calculator,
+  PanelsTopLeft,
+  CookingPot,
+} from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Link, NavLink, Outlet } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -17,6 +31,7 @@ import {
   TicketPercent,
   CupSoda,
   Package,
+  History,
 } from "lucide-react";
 import {
   ResponsiveContainer,
@@ -29,15 +44,17 @@ import {
 } from "recharts";
 import { toast } from "sonner";
 import { api, message, money, statusLabel } from "./lib/api";
+import { photo } from "./lib/shop";
 import { useLive } from "./Realtime";
 import { Logo, Empty, Loading, Pager } from "./components";
 import { OrderDetail } from "./Orders";
-import { PageTransition } from "./lib/navigation";
+import { PageTransition, useListParams } from "./lib/navigation";
 import type {
   Stats,
   Order,
   Page,
   Product,
+  ProductPriceChange,
   Category,
   User,
   Review,
@@ -47,17 +64,29 @@ import type {
 const nav = [
   ["", "Tổng quan", LayoutDashboard],
   ["orders", "Đơn hàng", ShoppingBag],
+  ["kitchen", "Pha chế", CookingPot],
   ["products", "Sản phẩm", Coffee],
   ["categories", "Danh mục", Shapes],
   ["customers", "Khách hàng", Users],
   ["reviews", "Đánh giá", MessageSquare],
   ["vouchers", "Mã giảm giá", TicketPercent],
   ["toppings", "Topping", CupSoda],
-  ["ingredients", "Nguyên liệu", Package],
+  ["ingredients", "Nhập nguyên liệu", Package],
   ["statistics", "Thống kê", BarChart3],
+  ["finance", "Chi phí & lãi lỗ", Calculator],
+  ["content", "Nội dung", PanelsTopLeft],
+  ["insights", "Phân tích & AI", ChartColumn],
+  ["deals", "Flash Sale & combo", BadgePercent],
+  ["settings", "Cài đặt", Settings],
+  ["feedback", "Phản hồi", MessagesSquare],
+  ["news", "Tin tức", Newspaper],
+  ["careers", "Tuyển dụng", BriefcaseBusiness],
+  ["applications", "Hồ sơ ứng tuyển", FileCheck2],
+  ["events", "Yêu cầu sự kiện", CalendarCheck],
+  ["audit", "Nhật ký", ScrollText],
 ] as const;
 export function AdminLayout() {
-  const { sound, toggleSound, staffCount } = useLive();
+  const { sound, toggleSound } = useLive();
   const { data } = useQuery({
     queryKey: ["admin", "stats", "month"],
     queryFn: async () => (await api.get<Stats>("/admin/statistics")).data,
@@ -65,7 +94,17 @@ export function AdminLayout() {
   return (
     <div className="admin-shell">
       <aside className="sidebar">
-        <Logo />
+        <div className="admin-top">
+          <Logo />
+          <button
+            onClick={toggleSound}
+            aria-label="Bật tắt âm báo"
+            aria-pressed={sound}
+            title={sound ? "Tắt âm báo" : "Bật âm báo"}
+          >
+            {sound ? <Volume2 size={20} /> : <VolumeX size={20} />}
+          </button>
+        </div>
         <span className="eyebrow">QUẢN TRỊ CỬA HÀNG</span>
         <nav>
           {nav.map(([path, label, Icon]) => (
@@ -84,14 +123,6 @@ export function AdminLayout() {
         </Link>
       </aside>
       <div className="admin-main">
-        <div className="admin-top">
-          <span>Zentea / {staffCount} quản trị viên trực tuyến</span>
-          <div>
-            <button onClick={toggleSound} aria-label="Bật tắt âm báo">
-              {sound ? <Volume2 size={20} /> : <VolumeX size={20} />}
-            </button>
-          </div>
-        </div>
         <PageTransition>
           <Outlet />
         </PageTransition>
@@ -153,7 +184,12 @@ export function Dashboard() {
   return (
     <div className="admin-content">
       <span className="eyebrow">MỖI NGÀY MỘT CHÚT TỐT HƠN</span>
-      <h1>Tổng quan cửa hàng</h1>
+      <div className="row-between">
+        <h1>Tổng quan cửa hàng</h1>
+        <Link className="btn light" to="/admin/insights">
+          Phân tích nâng cao →
+        </Link>
+      </div>
       <p className="muted">Chào ngày mới. Cùng chăm chút từng đơn hàng nhé.</p>
       <div className="stat-grid">
         {[
@@ -230,7 +266,9 @@ function OrderTable({
               <td>{money(o.total)}</td>
               <td>
                 <span className={"badge " + o.status}>
-                  {statusLabel[o.status]}
+                  {o.ready_at && o.status === "preparing"
+                    ? "Đã pha xong"
+                    : statusLabel[o.status]}
                 </span>
               </td>
               <td>
@@ -282,10 +320,10 @@ export function Modal({
 }
 export function AdminOrders() {
   const client = useQueryClient();
-  const [status, setStatus] = useState("");
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
-  const [page, setPage] = useState(1);
+  const { page, setPage, filter } = useListParams();
+  const [status, setStatus] = filter("status");
+  const [from, setFrom] = filter("from");
+  const [to, setTo] = filter("to");
   const [selected, setSelected] = useState<Order | null>(null);
   const [busy, setBusy] = useState(false);
   const { connected } = useLive();
@@ -301,11 +339,22 @@ export function AdminOrders() {
   });
   const current = data?.data.find((o) => o.id === selected?.id) || selected;
   async function update(value: string) {
+    const cod =
+      value === "completed" &&
+      current?.payment_method === "cod" &&
+      current.total > 0;
+    if (
+      cod &&
+      !window.confirm(
+        "Đã thu " + money(current.total) + " cho đơn #" + current.code + "?",
+      )
+    )
+      return;
     setBusy(true);
     try {
       const response = await api.patch<Order>(
         "/admin/orders/" + selected?.id + "/status",
-        { status: value },
+        { status: value, cod_collected: cod },
       );
       setSelected(response.data);
       void client.invalidateQueries({ queryKey: ["admin"] });
@@ -318,15 +367,14 @@ export function AdminOrders() {
   }
   return (
     <div className="admin-content">
-      <h1>Quản lý đơn hàng</h1>
+      <div className="row-between">
+        <h1>Quản lý đơn hàng</h1>
+        <Link to="/admin/cod" className="btn light">
+          Đối soát COD
+        </Link>
+      </div>
       <div className="filter-bar">
-        <select
-          value={status}
-          onChange={(e) => {
-            setStatus(e.target.value);
-            setPage(1);
-          }}
-        >
+        <select value={status} onChange={(e) => setStatus(e.target.value)}>
           <option value="">Tất cả trạng thái</option>
           {Object.entries(statusLabel).map(([key, label]) => (
             <option value={key} key={key}>
@@ -339,10 +387,7 @@ export function AdminOrders() {
           <input
             type="date"
             value={from}
-            onChange={(e) => {
-              setFrom(e.target.value);
-              setPage(1);
-            }}
+            onChange={(e) => setFrom(e.target.value)}
           />
         </label>
         <label>
@@ -350,10 +395,7 @@ export function AdminOrders() {
           <input
             type="date"
             value={to}
-            onChange={(e) => {
-              setTo(e.target.value);
-              setPage(1);
-            }}
+            onChange={(e) => setTo(e.target.value)}
           />
         </label>
       </div>
@@ -378,11 +420,16 @@ export function AdminOrders() {
                 disabled={busy}
                 onChange={(e) => update(e.target.value)}
               >
-                {Object.entries(statusLabel).map(([key, label]) => (
-                  <option value={key} key={key}>
-                    {label}
-                  </option>
-                ))}
+                {Object.entries(statusLabel)
+                  .filter(
+                    ([key]) =>
+                      key !== "delivering" || current.fulfillment !== "pickup",
+                  )
+                  .map(([key, label]) => (
+                    <option value={key} key={key}>
+                      {label}
+                    </option>
+                  ))}
               </select>
             </label>
           </div>
@@ -396,12 +443,113 @@ async function upload(file: File) {
   form.append("image", file);
   return (await api.post<{ url: string }>("/admin/uploads", form)).data.url;
 }
+function priceDate(product: Product, size?: string) {
+  const dates = product.variants
+    .filter((v) => !size || v.size === size)
+    .map((v) => v.price_updated_at)
+    .filter((date): date is string => !!date)
+    .sort();
+  const date = dates.at(-1);
+  return date ? (
+    <time dateTime={date}>
+      {new Date(date).toLocaleString("vi-VN", {
+        timeZone: "Asia/Ho_Chi_Minh",
+        dateStyle: "short",
+        timeStyle: "short",
+      })}
+    </time>
+  ) : (
+    "Chưa ghi nhận"
+  );
+}
+
+function PriceHistory({
+  product,
+  onClose,
+}: {
+  product: Product;
+  onClose: () => void;
+}) {
+  const [page, setPage] = useState(1);
+  const { data, isPending, isError, refetch } = useQuery({
+    queryKey: ["admin", "products", "price-history", product.id, page],
+    queryFn: async () =>
+      (
+        await api.get<Page<ProductPriceChange>>(
+          "/admin/products/" + product.id + "/price-history",
+          { params: { page } },
+        )
+      ).data,
+    staleTime: 0,
+  });
+  return (
+    <Modal title="Lịch sử thay đổi giá" onClose={onClose}>
+      <div className="price-history">
+        <h3>{product.name}</h3>
+        {isPending ? (
+          <Loading />
+        ) : isError ? (
+          <Empty>
+            Không tải được lịch sử giá.{" "}
+            <button className="text-link" onClick={() => refetch()}>
+              Thử lại
+            </button>
+          </Empty>
+        ) : data.data.length ? (
+          <>
+            <table aria-label="Các lần thay đổi giá">
+              <thead>
+                <tr>
+                  <th>Size</th>
+                  <th>Giá cũ</th>
+                  <th>Giá mới</th>
+                  <th>Ngày cập nhật</th>
+                  <th>Người thay đổi</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.data.map((change) => (
+                  <tr key={change.id}>
+                    <td data-label="Size">
+                      <strong>{change.size}</strong>
+                    </td>
+                    <td data-label="Giá cũ">{money(change.old_price)}</td>
+                    <td data-label="Giá mới">
+                      <strong>{money(change.new_price)}</strong>
+                    </td>
+                    <td data-label="Ngày cập nhật">
+                      <time dateTime={change.changed_at}>
+                        {new Date(change.changed_at).toLocaleString("vi-VN", {
+                          timeZone: "Asia/Ho_Chi_Minh",
+                          dateStyle: "short",
+                          timeStyle: "medium",
+                        })}
+                      </time>
+                    </td>
+                    <td data-label="Người thay đổi">
+                      {change.changed_by_name}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <Pager page={page} last={data.last_page} onChange={setPage} />
+          </>
+        ) : (
+          <Empty>Chưa ghi nhận lần thay đổi giá nào.</Empty>
+        )}
+      </div>
+    </Modal>
+  );
+}
+
 export function AdminProducts() {
   const client = useQueryClient();
-  const [search, setSearch] = useState("");
-  const [category, setCategory] = useState("");
-  const [page, setPage] = useState(1);
+  const { page, setPage, filter } = useListParams();
+  const [search, setSearch] = filter("search");
+  const [category, setCategory] = filter("category");
   const [edit, setEdit] = useState<Product | null | undefined>();
+  const [historyProduct, setHistoryProduct] = useState<Product | null>(null);
   const [busy, setBusy] = useState(false);
   const { data, isPending } = useQuery({
     queryKey: ["admin", "products", search, category, page],
@@ -429,9 +577,18 @@ export function AdminProducts() {
         image: image.size ? await upload(image) : form.get("image"),
         featured: form.has("featured"),
         active: form.has("active"),
-        variants: ["S", "M", "L"].map((size) => ({
+        variants: (edit
+          ? edit.variants.map((v) => v.size)
+          : ["S", "M", "L"]
+        ).map((size) => ({
           size,
           price: Number(form.get("price_" + size)),
+          ...(edit
+            ? {
+                volume_ml: Number(form.get("volume_" + size)) || null,
+                image: form.get("image_" + size) || null,
+              }
+            : {}),
         })),
       };
       await api.request({
@@ -442,6 +599,7 @@ export function AdminProducts() {
       setEdit(undefined);
       void client.invalidateQueries({ queryKey: ["admin", "products"] });
       void client.invalidateQueries({ queryKey: ["products"] });
+      void client.invalidateQueries({ queryKey: ["product"] });
       toast.success("Đã lưu sản phẩm");
     } catch (e) {
       toast.error(message(e));
@@ -471,20 +629,11 @@ export function AdminProducts() {
           <Search size={18} />
           <input
             value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              setPage(1);
-            }}
+            onChange={(e) => setSearch(e.target.value)}
             placeholder="Tìm sản phẩm…"
           />
         </label>
-        <select
-          value={category}
-          onChange={(e) => {
-            setCategory(e.target.value);
-            setPage(1);
-          }}
-        >
+        <select value={category} onChange={(e) => setCategory(e.target.value)}>
           <option value="">Tất cả danh mục</option>
           {categories?.map((c) => (
             <option value={c.id} key={c.id}>
@@ -503,6 +652,7 @@ export function AdminProducts() {
                 <th>Sản phẩm</th>
                 <th>Danh mục</th>
                 <th>Giá từ</th>
+                <th>Cập nhật giá</th>
                 <th>Đang bán</th>
                 <th />
               </tr>
@@ -512,12 +662,22 @@ export function AdminProducts() {
                 <tr key={p.id}>
                   <td>
                     <div className="table-product">
-                      <img src={p.image} alt="" />
+                      <img src={photo(p)} alt="" />
                       {p.name}
                     </div>
                   </td>
                   <td>{p.category.name}</td>
                   <td>{money(Math.min(...p.variants.map((v) => v.price)))}</td>
+                  <td>
+                    {priceDate(p)}
+                    <button
+                      className="price-history-link"
+                      onClick={() => setHistoryProduct(p)}
+                      aria-label={"Lịch sử giá " + p.name}
+                    >
+                      <History size={15} /> Lịch sử giá
+                    </button>
+                  </td>
                   <td>{p.active ? "Có" : "Ngừng bán"}</td>
                   <td>
                     <button onClick={() => setEdit(p)}>Sửa</button>{" "}
@@ -532,6 +692,12 @@ export function AdminProducts() {
         )}
         <Pager page={page} last={data?.last_page || 1} onChange={setPage} />
       </section>
+      {historyProduct && (
+        <PriceHistory
+          product={historyProduct}
+          onClose={() => setHistoryProduct(null)}
+        />
+      )}
       {edit !== undefined && (
         <Modal
           title={edit ? "Sửa sản phẩm" : "Thêm sản phẩm"}
@@ -576,24 +742,63 @@ export function AdminProducts() {
                 accept="image/png,image/jpeg,image/webp"
               />
             </label>
-            {["S", "M", "L"].map((size) => (
-              <div className="size-edit" key={size}>
-                <strong>Size {size}</strong>
-                <label>
-                  Giá
-                  <input
-                    name={"price_" + size}
-                    type="number"
-                    min="1000"
-                    required
-                    defaultValue={
-                      edit?.variants.find((v) => v.size === size)?.price ||
-                      35000
-                    }
-                  />
-                </label>
-              </div>
-            ))}
+            {(edit ? edit.variants.map((v) => v.size) : ["S", "M", "L"]).map(
+              (size) => (
+                <div className="size-edit" key={size}>
+                  <div>
+                    <strong>{size === "Phần" ? "Phần" : "Size " + size}</strong>
+                    {edit && (
+                      <small className="price-date">
+                        Cập nhật giá
+                        <br />
+                        {priceDate(edit, size)}
+                      </small>
+                    )}
+                  </div>
+                  <label>
+                    Giá
+                    <input
+                      name={"price_" + size}
+                      type="number"
+                      min="1000"
+                      required
+                      defaultValue={
+                        edit?.variants.find((v) => v.size === size)?.price ||
+                        35000
+                      }
+                    />
+                  </label>
+                  {edit && (
+                    <>
+                      <label>
+                        Dung tích (ml)
+                        <input
+                          name={"volume_" + size}
+                          type="number"
+                          min={1}
+                          max={5000}
+                          defaultValue={
+                            edit.variants.find((v) => v.size === size)
+                              ?.volume_ml ?? ""
+                          }
+                        />
+                      </label>
+                      <label>
+                        Ảnh riêng của size
+                        <input
+                          name={"image_" + size}
+                          maxLength={1000}
+                          defaultValue={
+                            edit.variants.find((v) => v.size === size)?.image ??
+                            ""
+                          }
+                        />
+                      </label>
+                    </>
+                  )}
+                </div>
+              ),
+            )}
             <label className="check">
               <input
                 type="checkbox"
@@ -721,8 +926,9 @@ export function AdminCategories() {
 }
 export function AdminCustomers() {
   const client = useQueryClient();
-  const [page, setPage] = useState(1);
-  const [search, setSearch] = useState("");
+  const { page, setPage, filter } = useListParams();
+  // Lưu email trong history.state để tránh đưa thông tin khách lên URL.
+  const [search, setSearch] = filter("email", "", true);
   const [detail, setDetail] = useState<User | null>(null);
   const { data } = useQuery({
     queryKey: ["admin", "customers", page, search],
@@ -756,10 +962,7 @@ export function AdminCustomers() {
       <input
         placeholder="Tìm email…"
         value={search}
-        onChange={(e) => {
-          setSearch(e.target.value);
-          setPage(1);
-        }}
+        onChange={(e) => setSearch(e.target.value)}
       />
       <section className="panel table-wrap">
         <table>
@@ -808,7 +1011,7 @@ export function AdminCustomers() {
 }
 export function AdminReviews() {
   const client = useQueryClient();
-  const [page, setPage] = useState(1);
+  const { page, setPage } = useListParams();
   const { data } = useQuery({
     queryKey: ["admin", "reviews", page],
     queryFn: async () =>
@@ -846,6 +1049,11 @@ export function AdminReviews() {
             </div>
             <span className="stars">{"★".repeat(r.rating)}</span>
             <p>{r.comment}</p>
+            {r.image && (
+              <a href={r.image} target="_blank" rel="noreferrer">
+                <img src={r.image} alt="Ảnh đánh giá" width={100} />
+              </a>
+            )}
             <div className="button-row">
               <button
                 className="btn"
@@ -876,7 +1084,7 @@ export function AdminReviews() {
   );
 }
 export function Statistics() {
-  const [period, setPeriod] = useState("month");
+  const [period, setPeriod] = useListParams().filter("period", "month");
   const { data, isPending } = useStats(period);
   async function download(format: string) {
     try {
@@ -984,7 +1192,7 @@ function voucherRule(v: Voucher) {
 }
 export function AdminVouchers() {
   const client = useQueryClient();
-  const [page, setPage] = useState(1);
+  const { page, setPage } = useListParams();
   const [edit, setEdit] = useState<Voucher | null | undefined>();
   const [type, setType] = useState<"percent" | "fixed">("percent");
   const [busy, setBusy] = useState(false);

@@ -1,0 +1,21 @@
+FROM php:8.3-fpm
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    git unzip nginx supervisor libpq-dev libzip-dev libonig-dev libpng-dev libxml2-dev \
+    && docker-php-ext-install pdo_pgsql mbstring zip bcmath pcntl gd opcache \
+    && rm -rf /var/lib/apt/lists/* /etc/nginx/sites-enabled/default
+
+COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
+WORKDIR /var/www/html
+COPY . .
+RUN mkdir -p bootstrap/cache storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs \
+    && composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader \
+    && chown -R www-data:www-data bootstrap/cache storage
+
+COPY deploy/render/nginx.conf /etc/nginx/conf.d/zentea.conf
+COPY deploy/render/supervisord.conf /etc/supervisord.conf
+COPY deploy/render/php-fpm.conf /usr/local/etc/php-fpm.d/zz-render.conf
+COPY deploy/render/php.ini /usr/local/etc/php/conf.d/zentea.ini
+
+EXPOSE 10000
+CMD ["sh", "/var/www/html/deploy/render/start.sh"]

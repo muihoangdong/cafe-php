@@ -1,0 +1,323 @@
+:root {
+  --cafe-title: "Oswald", "Arial Narrow", "Be Vietnam Pro", sans-serif;
+}
+.shop-bar .bar-inner nav > a,
+.shop-bar .browse > a {
+  font-family: var(--cafe-title);
+  text-transform: uppercase;
+  font-weight: 600;
+  letter-spacing: 0.035em;
+}
+.campaign .cafe-banner {
+  grid-row: span 2;
+  display: block;
+  padding: 0;
+  background: #183f2f;
+  color: #fff8e7;
+}
+.cafe-slide {
+  height: 100%;
+  min-height: 350px;
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+}
+.cafe-slide > img,
+.cafe-slide::after {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.cafe-slide > img {
+  object-fit: cover;
+  object-position: 61% 50%;
+  z-index: -2;
+}
+.cafe-slide::after {
+  content: "";
+  background: linear-gradient(
+    90deg,
+    #102b23 1%,
+    #102b23ed 26%,
+    #102b2377 55%,
+    #102b231a 100%
+  );
+  z-index: -1;
+}
+.cafe-slide-copy {
+  padding: clamp(24px, 4.8vw, 76px);
+  padding-bottom: 76px;
+  width: min(100%, 650px);
+}
+.campaign .cafe-slide h1 {
+  font: 600 clamp(46px, 6.2vw, 93px)/1.16 var(--cafe-title);
+  letter-spacing: -0.028em;
+  text-transform: uppercase;
+  margin: 13px 0 16px;
+  color: inherit;
+  max-width: 9ch;
+  overflow-wrap: break-word;
+  text-wrap: balance;
+}
+.cafe-slide-copy .eyebrow {
+  color: #f0d59c;
+  font-weight: 700;
+}
+.cafe-slide-copy p {
+  max-width: 34ch;
+  line-height: 1.55;
+  color: #fff8e7;
+}
+.cafe-slide-copy .btn {
+  background: #f3d486;
+  color: #132c22;
+}
+.cafe-controls {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  position: absolute;
+  bottom: clamp(12px, 2vw, 24px);
+  left: clamp(16px, 4.8vw, 76px);
+  z-index: 2;
+}
+.cafe-controls button {
+  width: 36px;
+  height: 36px;
+  border-radius: 100%;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  background: #112a24aa;
+  color: #fff7df;
+  border: 1px solid #fff7df65;
+}
+.cafe-controls button:hover,
+.cafe-controls button:focus-visible {
+  background: #285741;
+}
+.cafe-controls .cafe-dot {
+  width: 28px;
+  border-color: transparent;
+  background: transparent;
+}
+.cafe-dot::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 99px;
+  background: #fff4ca80;
+}
+.cafe-dot[aria-pressed="true"]::before {
+  width: 18px;
+  background: #ffe1a1;
+}
+.showcase .cafe-menu h2,
+.cafe-events h1,
+.cafe-events h2,
+.cafe-visit h1 {
+  font: 600 clamp(32px, 5vw, 59px)/1.24 var(--cafe-title);
+  text-transform: uppercase;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.cafe-menu .drink-card h3 {
+  font-family: var(--cafe-title);
+  font-weight: 500;
+}
+.cafe-menu .btn.light {
+  margin-top: 20px;
+}
+.cafe-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 14px 0 24px;
+}
+.cafe-filters button {
+  padding: 8px 15px;
+  border-radius: 6px;
+  background: #e8eee8;
+  color: #173d2b;
+  font: 500 1rem/1.5 var(--cafe-title);
+  letter-spacing: 0.035em;
+  text-transform: uppercase;
+}
+.cafe-filters button[aria-pressed="true"] {
+  background: #174334;
+  color: #fff8e7;
+}
+.drink-card .labeled-pick {
+  width: auto;
+  min-height: 36px;
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  padding-inline: 10px;
+}
+.labeled-pick svg {
+  width: 14px;
+}
+.labeled-pick span {
+  font-size: 0.72rem;
+  white-space: nowrap;
+}
+.cafe-visit,
+.cafe-events {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: clamp(22px, 4vw, 56px);
+  align-items: center;
+}
+.cafe-visit iframe,
+.cafe-visit img,
+.cafe-events img {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border: 0;
+  border-radius: 20px;
+}
+.cafe-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.cafe-actions a,
+.cafe-events .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+@media (max-width: 760px) {
+  .campaign .cafe-banner {
+    grid-column: span 2;
+    grid-row: auto;
+  }
+  .cafe-slide {
+    min-height: clamp(335px, 75vw, 475px);
+  }
+  .campaign .cafe-slide h1 {
+    font-size: clamp(38px, 8.9vw, 57px);
+  }
+  .cafe-slide-copy {
+    padding-bottom: 58px;
+  }
+  .cafe-visit,
+  .cafe-events {
+    grid-template-columns: 1fr;
+  }
+  .cafe-events-home img {
+    order: 2;
+  }
+  .cafe-menu .drink-card .labeled-pick {
+    height: 30px;
+    min-height: 30px;
+    padding-inline: 7px;
+  }
+  .labeled-pick span {
+    font-size: 0.65rem;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cafe-slide > img {
+    animation: cafe-photo 0.72s cubic-bezier(0.2, 0.75, 0.25, 1) both;
+  }
+  .cafe-slide-copy {
+    animation: cafe-rise 0.42s cubic-bezier(0.2, 0.75, 0.25, 1) both;
+  }
+  .cafe-results {
+    animation: cafe-rise 0.32s ease-out both;
+  }
+  .cafe-controls button,
+  .cafe-filters button {
+    transition:
+      background-color 0.2s,
+      color 0.2s;
+  }
+  @keyframes cafe-rise {
+    from {
+      opacity: 0.45;
+      transform: translateY(9px);
+    }
+  }
+  @keyframes cafe-photo {
+    from {
+      opacity: 0.35;
+      transform: scale(1.035);
+    }
+  }
+}
+
+.cafe-public h1 {
+  font-family: var(--cafe-title);
+  font-weight: 600;
+  font-size: clamp(34px, 6vw, 64px);
+  line-height: 1.18;
+}
+.cafe-post-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+  gap: 18px;
+}
+.cafe-post-card {
+  padding: 0;
+  overflow: hidden;
+}
+.cafe-post-card a {
+  display: block;
+  height: 100%;
+  color: inherit;
+}
+.cafe-post-card img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16/10;
+  object-fit: cover;
+}
+.cafe-post-card a > div {
+  padding: 22px;
+}
+.cafe-post-card h2 {
+  font-size: clamp(20px, 2vw, 28px);
+  overflow-wrap: anywhere;
+}
+.cafe-post-card strong {
+  color: #1c6046;
+}
+.cafe-post-detail img {
+  width: 100%;
+  max-height: 540px;
+  object-fit: cover;
+  border-radius: 18px;
+  margin: 12px 0 20px;
+}
+.cafe-post-detail .muted svg {
+  vertical-align: middle;
+}
+.cafe-prose {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.7;
+}
+.cafe-post-detail .btn {
+  margin-top: 22px;
+}
+.event-card {
+  margin: 18px 0;
+}
+.event-card h2 {
+  font-size: 1.25rem;
+  overflow-wrap: anywhere;
+}
+.cafe-form .cafe-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.cafe-form .cafe-check input {
+  width: auto;
+  margin: 0;
+}

@@ -1,7 +1,21 @@
-import { useState } from "react";
-import { Link, useParams, useSearchParams } from "react-router-dom";
+import { CafeEvents } from "./CafeExperience";
+import { orderMenuProducts } from "./lib/menuOrder";
+import {
+  photo,
+  fly,
+  useCatalogCategories,
+  useDiscovery,
+  matchProducts,
+  useShelf,
+  useShop,
+  productQuery,
+  toppingsQuery,
+} from "./lib/shop";
+import { Showcase, Skeleton } from "./Storefront";
+import { useEffect, useState } from "react";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { Leaf, Search, Plus, Minus, Star, Clock, Heart } from "lucide-react";
+import { Leaf, Search, Plus, Minus, Star, Heart } from "lucide-react";
 import { toast } from "sonner";
 import { api, message, money } from "./lib/api";
 import {
@@ -12,9 +26,10 @@ import {
   iceLabel,
   normalizeItem,
 } from "./lib/store";
+import { useListParams } from "./lib/navigation";
 import { useProductRealtime } from "./Realtime";
-import { ProductCard, Loading, Empty, Pager } from "./components";
-import type { Page, Product, Category, Sugar, Ice, Topping } from "./types";
+import { ProductCard, Empty, Pager } from "./components";
+import type { Product, Category, Sugar, Ice } from "./types";
 
 const ratingLabel = [
   "",
@@ -151,126 +166,12 @@ function StarPicker({
   );
 }
 export function useToppings() {
-  return useQuery({
-    queryKey: ["toppings"],
-    queryFn: async () => (await api.get<Topping[]>("/toppings")).data,
-    staleTime: 60000,
-  });
+  return useQuery(toppingsQuery);
 }
 export function Home() {
-  const recent = useQuery({
-    queryKey: ["products", "new"],
-    queryFn: async () => (await api.get<Page<Product>>("/products")).data,
-  }).data;
-  const categories = useQuery({
-    queryKey: ["categories"],
-    queryFn: async () => (await api.get<Category[]>("/categories")).data,
-  }).data;
-  const { data } = useQuery({
-    queryKey: ["products", "featured"],
-    queryFn: async () =>
-      (await api.get<Page<Product>>("/products?featured=1")).data,
-  });
   return (
     <>
-      <section className="hero">
-        <div className="hero-copy">
-          <span className="eyebrow">
-            <Leaf size={16} /> TRÀ TƯƠI · CÀ PHÊ · AN YÊN
-          </span>
-          <h1>
-            Một chút trà,
-            <br />
-            một chút <em>an yên.</em>
-          </h1>
-          <p>
-            Gác lại những vội vàng. Để hương trà tự nhiên
-            <br className="desktop-link" /> và vị cà phê thân quen làm dịu ngày
-            của bạn.
-          </p>
-          <Link className="btn" to="/menu">
-            Khám phá thực đơn
-          </Link>
-          <div className="hero-note">
-            <span className="leaf-mark">
-              <Leaf size={22} />
-            </span>
-            <span>
-              Pha mới từ nguyên liệu chọn lọc
-              <br />
-              <strong>Trọn vị trong từng khoảnh khắc</strong>
-            </span>
-          </div>
-        </div>
-        <div className="hero-photo">
-          <img
-            src="https://images.unsplash.com/photo-1515823064-d6e0c04616a7?auto=format&fit=crop&w=1200&q=90"
-            alt="Matcha latte xanh mát tại Zentea"
-          />
-          <div className="photo-note">
-            <span>MỘT NGỤM TƯƠI MÁT</span>
-            <strong>Matcha latte</strong>
-            <Link to="/menu">Thưởng thức hôm nay</Link>
-          </div>
-        </div>
-      </section>
-      <section className="values">
-        <span>
-          <Leaf />
-          Nguyên liệu tự nhiên
-        </span>
-        <span>
-          <Clock />
-          Pha mới mỗi ngày
-        </span>
-        <span>
-          <Heart />
-          Chăm chút từng ly
-        </span>
-      </section>
-      <section className="section">
-        <div className="section-title">
-          <div>
-            <span className="eyebrow">CHỌN MỘT MÓN HỢP TÂM TRẠNG</span>
-            <h2>Hôm nay, bạn uống gì?</h2>
-          </div>
-          <Link className="text-link" to="/menu">
-            Xem toàn bộ thực đơn
-          </Link>
-        </div>
-        <div className="product-grid">
-          {data?.data.map((p) => (
-            <ProductCard key={p.id} product={p} />
-          ))}
-        </div>
-        {!data && (
-          <p className="empty">Thực đơn sẽ hiện khi máy chủ sẵn sàng.</p>
-        )}
-      </section>
-      <section className="section new-menu">
-        <div className="section-title">
-          <div>
-            <span className="eyebrow">THÊM MỘT CHÚT MỚI MẺ</span>
-            <h2>Hương vị mới tại Zentea</h2>
-          </div>
-        </div>
-        <div className="tabs">
-          {categories?.map((c) => (
-            <Link
-              key={c.id}
-              className="btn light"
-              to={"/menu?category=" + c.id}
-            >
-              {c.name}
-            </Link>
-          ))}
-        </div>
-        <div className="product-grid">
-          {recent?.data.slice(0, 4).map((p) => (
-            <ProductCard key={p.id} product={p} />
-          ))}
-        </div>
-      </section>
+      <Showcase />
       <section className="story section" id="story">
         <img
           src="https://images.unsplash.com/photo-1442512595331-e89e73853f31?auto=format&fit=crop&w=1000&q=85"
@@ -294,6 +195,7 @@ export function Home() {
           </Link>
         </div>
       </section>
+      <CafeEvents />
       <section className="promo">
         <Leaf size={36} />
         <h2>Hẹn nhau một ly trà nhé.</h2>
@@ -306,28 +208,26 @@ export function Home() {
   );
 }
 export function MenuPage() {
-  const [params] = useSearchParams();
-  const [search, setSearch] = useState("");
-  const [category, setCategory] = useState(params.get("category") || "");
-  const [page, setPage] = useState(1);
-  const [price, setPrice] = useState("");
+  const { page, setPage, filter } = useListParams();
+  const [search, setSearch] = filter("search");
+  const [category, setCategory] = filter("category");
+  const [price, setPrice] = filter("max_price");
   const categories = useQuery({
     queryKey: ["categories"],
     queryFn: async () => (await api.get<Category[]>("/categories")).data,
   }).data;
-  const { data, isPending, isError, refetch } = useQuery({
-    queryKey: ["products", search, category, page, price],
-    queryFn: async () =>
-      (
-        await api.get<Page<Product>>("/products", {
-          params: { search, category, page, max_price: price || undefined },
-        })
-      ).data,
-  });
+  const { data: items = [], isPending, isError, refetch } = useDiscovery();
+  const filtered = orderMenuProducts(
+    matchProducts(items, search, category, price),
+    categories || [],
+  );
+  const last = Math.max(1, Math.ceil(filtered.length / 12));
+  const current = Math.min(page, last);
+  const visible = filtered.slice((current - 1) * 12, current * 12);
   return (
     <div className="section">
       <div className="page-heading">
-        <span className="eyebrow">FRESHLY BREWED, JUST FOR YOU</span>
+        <span className="eyebrow">PHA MỚI MỖI NGÀY</span>
         <h1>Thực đơn Zentea</h1>
         <p>Hương vị tự nhiên, niềm vui giản dị.</p>
       </div>
@@ -335,10 +235,7 @@ export function MenuPage() {
         <div className="tabs">
           <button
             className={!category ? "selected" : ""}
-            onClick={() => {
-              setCategory("");
-              setPage(1);
-            }}
+            onClick={() => setCategory("")}
           >
             Tất cả
           </button>
@@ -346,10 +243,7 @@ export function MenuPage() {
             <button
               key={c.id}
               className={category === String(c.id) ? "selected" : ""}
-              onClick={() => {
-                setCategory(String(c.id));
-                setPage(1);
-              }}
+              onClick={() => setCategory(String(c.id))}
             >
               {c.name}
             </button>
@@ -361,19 +255,13 @@ export function MenuPage() {
             aria-label="Tìm món"
             placeholder="Tìm món bạn thích…"
             value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              setPage(1);
-            }}
+            onChange={(e) => setSearch(e.target.value)}
           />
         </label>
         <select
           aria-label="Khoảng giá"
           value={price}
-          onChange={(e) => {
-            setPrice(e.target.value);
-            setPage(1);
-          }}
+          onChange={(e) => setPrice(e.target.value)}
         >
           <option value="">Mọi mức giá</option>
           <option value="40000">Đến 40.000đ</option>
@@ -381,21 +269,21 @@ export function MenuPage() {
         </select>
       </div>
       {isPending ? (
-        <Loading />
+        <Skeleton />
       ) : isError ? (
         <Empty>
           Chưa tải được thực đơn.{" "}
           <button onClick={() => refetch()}>Thử lại</button>
         </Empty>
-      ) : data?.data.length ? (
+      ) : visible.length ? (
         <>
-          <p className="muted">{data.total} hương vị để bạn lựa chọn</p>
+          <p className="muted">{filtered.length} hương vị để bạn lựa chọn</p>
           <div className="product-grid">
-            {data.data.map((p) => (
-              <ProductCard key={p.id} product={p} />
+            {visible.map((p) => (
+              <ProductCard key={p.id} product={p} category={category} />
             ))}
           </div>
-          <Pager page={page} last={data.last_page} onChange={setPage} />
+          <Pager page={current} last={last} onChange={setPage} />
         </>
       ) : (
         <Empty>Chưa tìm thấy món phù hợp.</Empty>
@@ -403,32 +291,58 @@ export function MenuPage() {
     </div>
   );
 }
-export function ProductPage() {
-  const { id } = useParams();
+export function ProductPage({
+  quick,
+}: {
+  quick?: { id: number; size?: string };
+}) {
+  const params = useParams();
+  const id = quick ? String(quick.id) : params.id;
+  const { visit, liked, toggle } = useShelf();
+  const show = useShop((s) => s.show);
+  const { state } = useLocation();
+  const navigate = useNavigate();
   useProductRealtime(id);
-  const [size, setSize] = useState("M");
+  const { search: productSearch } = useLocation();
+  const [size, setSize] = useState(
+    quick?.size || new URLSearchParams(productSearch).get("size") || "M",
+  );
   const [quantity, setQuantity] = useState(1);
   const [sugar, setSugar] = useState<Sugar>("100");
   const [ice, setIce] = useState<Ice>("100");
   const [picked, setPicked] = useState<number[]>([]);
   const toppings = useToppings().data || [];
+  const categories = useCatalogCategories().data || [];
   const [rating, setRating] = useState(5);
+  const [picture, setPicture] = useState<File>();
+  const [resetFile, reset] = useState(0);
   const [comment, setComment] = useState("");
   const [busy, setBusy] = useState(false);
   const add = useCart((s) => s.add);
   const user = useAuth((s) => s.user);
-  const {
-    data: p,
-    isPending,
-    isError,
-  } = useQuery({
-    queryKey: ["product", id],
-    queryFn: async () => (await api.get<Product>("/products/" + id)).data,
-  });
-  if (isPending) return <Loading />;
+  const { data: p, isPending, isError } = useQuery(productQuery(id));
+  useEffect(() => {
+    if (p) visit(p.id);
+  }, [p?.id]);
+  if (isPending)
+    return (
+      <div className="section" role="status" aria-label="Đang tải sản phẩm">
+        <div className="product-detail">
+          <div className="detail-image tea-placeholder" />
+          <div className="tea-placeholder detail-options" />
+        </div>
+      </div>
+    );
   if (isError || !p) return <Empty>Không tìm thấy sản phẩm.</Empty>;
   const variant = p.variants.find((v) => v.size === size) || p.variants[0];
-  const chosen = toppings.filter((t) => picked.includes(t.id));
+  const category =
+    categories.find((item) => item.id === variant.category_id) || p.category;
+  const reviewProductId = p.id;
+  const displayPhoto = photo({ ...p, image: variant.image || p.image });
+  const fixedPortion = variant.size === "Phần";
+  const chosen = fixedPortion
+    ? []
+    : toppings.filter((t) => picked.includes(t.id));
   const unit = variant.price + chosen.reduce((n, t) => n + t.price, 0);
   function toggleTopping(id: number) {
     setPicked((list) =>
@@ -442,7 +356,13 @@ export function ProductPage() {
   async function review() {
     setBusy(true);
     try {
-      await api.post("/products/" + id + "/reviews", { rating, comment });
+      const fd = new FormData();
+      fd.append("rating", String(rating));
+      fd.append("comment", comment);
+      if (picture) fd.append("image", picture);
+      await api.post("/products/" + reviewProductId + "/reviews", fd);
+      setPicture(undefined);
+      reset((n) => n + 1);
       toast.success("Đã gửi đánh giá, đang chờ duyệt.");
       setComment("");
     } catch (e) {
@@ -453,70 +373,109 @@ export function ProductPage() {
   }
   return (
     <div className="section">
-      <div className="breadcrumb">
-        <Link to="/menu">Thực đơn</Link> / {p.name}
-      </div>
+      {!quick && (
+        <div className="breadcrumb">
+          {state?.fromMenu ? (
+            <button onClick={() => navigate(-1)}>← Quay lại thực đơn</button>
+          ) : (
+            <Link to="/menu">Thực đơn</Link>
+          )}{" "}
+          / {p.name}
+        </div>
+      )}
       <div className="product-detail">
-        <img className="detail-image" src={p.image} alt={p.name} />
+        <img
+          className={
+            category.name === "Topping"
+              ? "detail-image topping-photo"
+              : "detail-image"
+          }
+          src={displayPhoto}
+          alt={p.name}
+        />
         <div>
-          <span className="eyebrow">{p.category.name}</span>
-          <h1>{p.name}</h1>
-          <p>{p.description}</p>
+          <span className="eyebrow">{category.name}</span>
+          <div className="row-between">
+            <h1>{p.name}</h1>
+            <button
+              aria-label="Yêu thích"
+              aria-pressed={liked.includes(p.id)}
+              onClick={() => toggle(p.id)}
+            >
+              <Heart fill={liked.includes(p.id) ? "currentColor" : "none"} />
+            </button>
+          </div>
+          {quick && (
+            <Link
+              className="text-link"
+              to={`/products/${p.id}?size=${encodeURIComponent(variant.size)}`}
+            >
+              Xem chi tiết · {p.reviews?.length || 0} đánh giá
+            </Link>
+          )}
+          <p>{variant.description || p.description}</p>
           <div className="detail-price">{money(unit)}</div>
-          <label>Chọn kích cỡ</label>
-          <div className="sizes">
-            {p.variants.map((v) => (
-              <button
-                className={v.id === variant.id ? "selected" : ""}
-                key={v.id}
-                onClick={() => setSize(v.size)}
-              >
-                {v.size}
-                <small>{money(v.price)}</small>
-              </button>
-            ))}
-          </div>
-          <label>Mức đường</label>
-          <div className="chips">
-            {sugarPresets.map((v) => (
-              <button
-                key={v}
-                className={sugar === v ? "selected" : ""}
-                onClick={() => setSugar(v)}
-              >
-                {v === "0" ? "Không" : v + "%"}
-              </button>
-            ))}
-            <SugarInput value={sugar} onChange={setSugar} />
-          </div>
-          <label>Mức đá</label>
-          <div className="chips">
-            {(Object.keys(iceLabel) as Ice[]).map((v) => (
-              <button
-                key={v}
-                className={ice === v ? "selected" : ""}
-                onClick={() => setIce(v)}
-              >
-                {iceLabel[v]}
-              </button>
-            ))}
-          </div>
-          {toppings.length > 0 && (
+          {!fixedPortion && (
             <>
-              <label>Topping (tối đa 3)</label>
+              <label>Chọn kích cỡ</label>
+              <div className="sizes">
+                {[...p.variants]
+                  .sort((a, b) => "SML".indexOf(a.size) - "SML".indexOf(b.size))
+                  .map((v) => (
+                    <button
+                      className={v.id === variant.id ? "selected" : ""}
+                      key={v.id}
+                      onClick={() => setSize(v.size)}
+                    >
+                      {v.size}
+                      {v.volume_ml ? " · " + v.volume_ml + " ml" : ""}
+                      <small>{money(v.price)}</small>
+                    </button>
+                  ))}
+              </div>
+              <label>Mức đường</label>
               <div className="chips">
-                {toppings.map((t) => (
+                {sugarPresets.map((v) => (
                   <button
-                    key={t.id}
-                    aria-pressed={picked.includes(t.id)}
-                    className={picked.includes(t.id) ? "selected" : ""}
-                    onClick={() => toggleTopping(t.id)}
+                    key={v}
+                    className={sugar === v ? "selected" : ""}
+                    onClick={() => setSugar(v)}
                   >
-                    {t.name}
-                    <small>+{money(t.price)}</small>
+                    {v === "0" ? "Không" : v + "%"}
+                  </button>
+                ))}
+                <SugarInput value={sugar} onChange={setSugar} />
+              </div>
+              <label>Mức đá</label>
+              <div className="chips">
+                {(Object.keys(iceLabel) as Ice[]).map((v) => (
+                  <button
+                    key={v}
+                    className={ice === v ? "selected" : ""}
+                    onClick={() => setIce(v)}
+                  >
+                    {iceLabel[v]}
                   </button>
                 ))}
               </div>
+              {toppings.length > 0 && (
+                <>
+                  <label>Topping (tối đa 3)</label>
+                  <div className="chips">
+                    {toppings.map((t) => (
+                      <button
+                        key={t.id}
+                        aria-pressed={picked.includes(t.id)}
+                        className={picked.includes(t.id) ? "selected" : ""}
+                        onClick={() => toggleTopping(t.id)}
+                      >
+                        {t.name}
+                        <small>+{money(t.price)}</small>
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
             </>
           )}
           <div className="buy-row">
@@ -537,7 +496,8 @@ export function ProductPage() {
             </div>
             <button
               className="btn"
-              onClick={() => {
+              onClick={(event) => {
+                fly(displayPhoto, event.currentTarget);
                 add(
                   normalizeItem({
                     variant_id: variant.id,
@@ -546,58 +506,79 @@ export function ProductPage() {
                     size: variant.size,
                     price: variant.price,
                     quantity,
-                    image: p.image,
-                    sugar,
-                    ice,
+                    image: variant.image || p.image,
+                    sugar: fixedPortion ? "100" : sugar,
+                    ice: fixedPortion ? "100" : ice,
                     toppings: chosen,
                   }),
                 );
+                if (quick) show(null);
                 toast.success("Đã thêm vào giỏ hàng");
               }}
             >
               Thêm vào giỏ · {money(unit * quantity)}
             </button>
           </div>
-          <div className="detail-promise">
-            <Leaf size={18} /> Pha mới khi bạn đặt · Nguyên liệu chọn lọc
-          </div>
+          {!fixedPortion && (
+            <div className="detail-promise">
+              <Leaf size={18} /> Pha mới khi bạn đặt · Nguyên liệu chọn lọc
+            </div>
+          )}
         </div>
       </div>
-      <section className="reviews">
-        <h2>Những lời thương gửi Zentea</h2>
-        {p.reviews?.length ? (
-          p.reviews.map((r) => (
-            <article key={r.id}>
-              <strong>{r.user.name}</strong>
-              <span className="stars">{"★".repeat(r.rating)}</span>
-              <p>{r.comment}</p>
-            </article>
-          ))
-        ) : (
-          <p className="muted">Chưa có đánh giá được duyệt.</p>
-        )}
-        {user ? (
-          <div className="review-form">
-            <h3>Chia sẻ trải nghiệm của bạn</h3>
-            <p className="muted">Dành cho khách đã hoàn tất đơn mua món này.</p>
-            <StarPicker value={rating} onChange={setRating} />
-            <textarea
-              value={comment}
-              onChange={(e) => setComment(e.target.value)}
-              placeholder="Bạn cảm nhận thế nào về món này?"
-            />
-            <button
-              className="btn"
-              disabled={busy || comment.length < 3}
-              onClick={review}
-            >
-              Gửi đánh giá
-            </button>
-          </div>
-        ) : (
-          <Link to="/login">Đăng nhập để viết đánh giá</Link>
-        )}
-      </section>
+      {!quick && (
+        <section className="reviews">
+          <h2>Những lời thương gửi Zentea</h2>
+          {p.reviews?.length ? (
+            p.reviews.map((r) => (
+              <article key={r.id}>
+                <strong>{r.user.name}</strong>
+                <span className="stars">{"★".repeat(r.rating)}</span>
+                <p>{r.comment}</p>
+                {r.image && (
+                  <a href={r.image} target="_blank" rel="noreferrer">
+                    <img src={r.image} alt="Ảnh đánh giá" width={140} />
+                  </a>
+                )}
+              </article>
+            ))
+          ) : (
+            <p className="muted">Chưa có đánh giá được duyệt.</p>
+          )}
+          {user ? (
+            <div className="review-form">
+              <h3>Chia sẻ trải nghiệm của bạn</h3>
+              <p className="muted">
+                Dành cho khách đã hoàn tất đơn mua món này.
+              </p>
+              <label>
+                Ảnh đánh giá · tối đa 4 MB
+                <input
+                  key={resetFile}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  onChange={(e) => setPicture(e.target.files?.[0])}
+                />
+              </label>
+              <StarPicker value={rating} onChange={setRating} />
+              <textarea
+                value={comment}
+                onChange={(e) => setComment(e.target.value)}
+                placeholder="Bạn cảm nhận thế nào về món này?"
+              />
+              <button
+                className="btn"
+                disabled={busy || comment.length < 3}
+                onClick={review}
+              >
+                Gửi đánh giá
+              </button>
+            </div>
+          ) : (
+            <Link to="/login">Đăng nhập để viết đánh giá</Link>
+          )}
+        </section>
+      )}
     </div>
   );
 }

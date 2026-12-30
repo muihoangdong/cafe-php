@@ -10,7 +10,7 @@ class Order extends Model
 
     protected function casts(): array
     {
-        return ['total' => 'integer', 'subtotal' => 'integer', 'discount' => 'integer'];
+        return ['cod_collected_at' => 'datetime', 'scheduled_at' => 'datetime', 'timeline' => 'array', 'bank_payment' => 'array', 'ready_at' => 'datetime', 'total' => 'integer', 'subtotal' => 'integer', 'discount' => 'integer'];
     }
 
     public function items()

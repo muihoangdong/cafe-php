@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class OrderItem extends Model
 {
+    protected $hidden = ['unit_cost', 'net_amount'];
+
     protected $guarded = ['id'];
 
     protected function casts(): array

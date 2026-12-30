@@ -22,7 +22,7 @@ class ExtrasTest extends TestCase
     {
         Event::fake([ShopEvent::class]);
         $user = User::factory()->create();
-        $admin = User::factory()->create(['role' => 'admin']);
+        $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
         $category = Category::create(['name' => 'Trà']);
         $product = Product::create(['category_id' => $category->id, 'name' => 'Trà đào', 'description' => 'Trà đào cam sả thanh mát', 'featured' => true]);
         $variant = $product->variants()->create(['size' => 'M', 'price' => 40000]);
@@ -30,6 +30,24 @@ class ExtrasTest extends TestCase
         $cheese = Topping::create(['name' => 'Kem cheese', 'price' => 10000]);
 
         return [$user, $admin, $product, $variant, $pearl, $cheese];
+    }
+
+    public function test_storefront_shows_approved_ratings_available_offers_and_personal_orders(): void
+    {
+        [$user, $admin, $product, $variant] = $this->fixture();
+        $product->reviews()->create(['user_id' => $user->id, 'rating' => 5, 'comment' => 'Ngon', 'status' => 'approved']);
+        $product->reviews()->create(['user_id' => $admin->id, 'rating' => 1, 'comment' => 'Chưa duyệt', 'status' => 'pending']);
+        $this->getJson('/api/discovery')->assertOk()->assertJsonPath('0.reviews_count', 1)->assertJsonMissingPath('0.reviews');
+        Voucher::create(['code' => 'MOI', 'type' => 'fixed', 'value' => 5000]);
+        Voucher::create(['code' => 'CU', 'type' => 'fixed', 'value' => 5000, 'expires_at' => now()->subDay()]);
+        $this->getJson('/api/offers')->assertOk()->assertJsonCount(1)->assertJsonPath('0.code', 'MOI');
+        $this->getJson('/api/recommendations')->assertUnauthorized();
+        Sanctum::actingAs($user);
+        $this->postJson('/api/orders', $this->payload([['variant_id' => $variant->id, 'quantity' => 1]], 'MOI'))->assertCreated();
+        $this->getJson('/api/offers')->assertJsonCount(0);
+        $this->getJson('/api/recommendations')->assertOk()->assertJsonPath('0', $product->id);
+        Sanctum::actingAs($admin);
+        $this->getJson('/api/recommendations')->assertJsonCount(0);
     }
 
     private function payload(array $items, ?string $voucher = null): array

@@ -22,7 +22,7 @@ class ShopTest extends TestCase
         $this->assertSame('sqlite', DB::connection()->getDriverName());
         Event::fake([ShopEvent::class]);
         $user = User::factory()->create();
-        $admin = User::factory()->create(['role' => 'admin']);
+        $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
         $category = Category::create(['name' => 'Trà']);
         $product = Product::create(['category_id' => $category->id, 'name' => 'Trà đào', 'description' => 'Trà tươi']);
         $variant = $product->variants()->create(['size' => 'M', 'price' => 42000]);
@@ -97,5 +97,72 @@ class ShopTest extends TestCase
         $this->postJson('/broadcasting/auth', ['socket_id' => '123.456', 'channel_name' => 'private-admin.orders'])->assertForbidden();
         $this->postJson('/broadcasting/auth', ['socket_id' => '123.456', 'channel_name' => 'private-user.'.($user->id + 100)])->assertForbidden();
         $this->postJson('/broadcasting/auth', ['socket_id' => '123.456', 'channel_name' => 'private-user.'.$user->id])->assertOk();
+    }
+
+    public function test_kitchen_points_and_notices()
+    {
+        [$u,$admin,$p,$v] = $this->fixture();
+        Sanctum::actingAs($u);
+        $id = $this->postJson('/api/orders', $this->payload($v->id))->assertCreated()->json('id');
+        $url = '/api/admin/orders/'.$id;
+        $this->getJson('/api/admin/kitchen')->assertForbidden();
+
+        $this->getJson('/api/admin/orders')->assertForbidden();
+        $this->getJson('/api/admin/finance')->assertForbidden();
+        $this->patchJson($url.'/status', ['status' => 'preparing'])->assertForbidden();
+        Sanctum::actingAs($admin);
+        $this->getJson('/api/admin/kitchen')->assertJsonPath('0.id', $id)->assertJsonMissingPath('0.phone');
+        $this->patchJson($url.'/status', ['status' => 'preparing'])->assertOk();
+        $this->patchJson($url.'/ready')->assertOk();
+        $this->patchJson($url.'/ready')->assertOk();
+        $this->getJson('/api/notices')->assertJsonPath('unread', 0);
+        $this->patchJson('/api/notices/read')->assertNoContent();
+        $this->patchJson($url.'/status', ['status' => 'delivering'])->assertOk();
+        foreach ([1, 2] as $i) {
+            $this->patchJson($url.'/status', ['status' => 'completed'])->assertOk()->assertJsonPath('points_earned', 8);
+        }
+        Sanctum::actingAs($u);
+        $this->getJson('/api/orders/'.$id)->assertJsonStructure(['timeline' => ['pending', 'preparing', 'ready', 'delivering', 'completed']]);
+        $this->getJson('/api/notices')->assertJsonPath('unread', 5);
+        $this->patchJson('/api/notices/read')->assertNoContent();
+        $this->getJson('/api/notices')->assertJsonPath('unread', 0);
+        $this->getJson('/api/membership')->assertJsonPath('balance', 8);
+        $this->postJson('/api/orders', $this->payload($v->id) + ['points_used' => 9])->assertUnprocessable();
+        $body = $this->payload($v->id) + ['points_used' => 5];
+        foreach ([1, 2] as $i) {
+            $second = $this->postJson('/api/orders', $body)->assertCreated()->assertJsonPath('total', 81500)->json('id');
+        }
+        $this->getJson('/api/membership')->assertJsonPath('balance', 3);
+        Sanctum::actingAs($admin);
+        $this->patchJson('/api/admin/orders/'.$second.'/status', ['status' => 'cancelled'])->assertOk();
+        $this->getJson('/api/admin/finance?month='.now()->format('Y-m'))->assertJsonPath('revenue', 84000);
+        Sanctum::actingAs($u);
+        $this->getJson('/api/membership')->assertJsonPath('balance', 8);
+    }
+
+    public function test_two_roles_finance_and_content()
+    {
+        [$u,$admin,$p] = $this->fixture();
+        Sanctum::actingAs($admin);
+        $this->getJson('/api/auth/me')->assertJsonPath('role', 2);
+        $this->getJson('/api/admin/staff')->assertNotFound();
+        Sanctum::actingAs($u);
+        $this->getJson('/api/auth/me')->assertJsonPath('role', 1);
+        $this->getJson('/api/admin/audit')->assertForbidden();
+        Sanctum::actingAs($admin);
+        $this->putJson('/api/admin/content', ['image' => 'https://example.org'])->assertUnprocessable();
+        $this->putJson('/api/admin/content', ['product_id' => (string) $p->id, 'image' => '/storage/images/sample.webp', 'title' => 'Trà'])->assertOk();
+        $this->getJson('/api/content')->assertJsonPath('title', 'Trà')->assertJsonPath('product_id', $p->id);
+        $e = ['spent_on' => '2026-11-11', 'category' => 'Test', 'amount' => 30000];
+        $id = $this->postJson('/api/admin/expenses', $e)->assertOk()->json('id');
+        $this->getJson('/api/admin/finance?month=2026-11')->assertJsonPath('profit', -30000);
+        $e['amount'] = 5000;
+        $this->putJson('/api/admin/expenses/'.$id, $e)->assertOk();
+        $this->getJson('/api/admin/finance?month=2026-11')->assertJsonPath('cost', 5000);
+        $this->deleteJson('/api/admin/expenses/'.$id)->assertNoContent();
+        $this->getJson('/api/admin/finance?month=2026-11')->assertJsonPath('profit', 0);
+        Sanctum::actingAs($admin);
+        $this->getJson('/api/admin/audit')->assertJsonPath('total', 4);
+        $this->getJson('/api/admin/audit?action='.urlencode('Xóa'))->assertJsonPath('total', 1);
     }
 }

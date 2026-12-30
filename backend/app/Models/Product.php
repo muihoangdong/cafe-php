@@ -23,6 +23,24 @@ class Product extends Model
         return $this->hasMany(ProductVariant::class);
     }
 
+    public function mergedSources()
+    {
+        return $this->hasMany(self::class, 'merged_into_id');
+    }
+
+    public function scopeInCatalogCategory($query, int $categoryId)
+    {
+        return $query->where(function ($query) use ($categoryId) {
+            $query->where('category_id', $categoryId)
+                ->orWhereHas('variants', fn ($variant) => $variant->where('category_id', $categoryId));
+        });
+    }
+
+    public function priceChanges()
+    {
+        return $this->hasMany(ProductPriceChange::class);
+    }
+
     public function reviews()
     {
         return $this->hasMany(Review::class);

@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
-/** Kho nguyên liệu và phiếu nhập (chỉ admin). */
+/** Danh mục nguyên liệu và phiếu nhập (chỉ admin). */
 class IngredientController extends Controller
 {
     public const UNITS = ['g', 'kg', 'ml', 'l', 'gói', 'hộp', 'chai', 'túi', 'cái'];
@@ -21,11 +21,11 @@ class IngredientController extends Controller
             ->get();
 
         return [
-            'data' => $r->boolean('low') ? $ingredients->where('low', true)->values() : $ingredients,
+            'data' => $ingredients,
             'units' => self::UNITS,
             'summary' => [
                 'total' => Ingredient::count(),
-                'low' => Ingredient::where('active', true)->whereColumn('stock', '<=', 'min_stock')->count(),
+                'month_imports' => IngredientImport::where('imported_at', '>=', now()->startOfMonth())->count(),
                 'month_cost' => (int) IngredientImport::where('imported_at', '>=', now()->startOfMonth())->sum('total'),
             ],
         ];
@@ -36,9 +36,6 @@ class IngredientController extends Controller
         $data = $r->validate([
             'name' => ['required', 'string', 'max:100', Rule::unique('ingredients')->ignore($ingredient?->id)],
             'unit' => ['required', Rule::in(self::UNITS)],
-            'min_stock' => 'required|numeric|min:0|max:1000000',
-            // Sửa tồn trực tiếp dùng cho kiểm kê; nhập hàng thì dùng phiếu nhập.
-            'stock' => 'sometimes|numeric|min:0|max:100000000',
             'active' => 'boolean',
         ]);
         $ingredient ??= new Ingredient;
@@ -79,7 +76,9 @@ class IngredientController extends Controller
         ], ['items.*.ingredient_id.distinct' => 'Mỗi nguyên liệu chỉ ghi một dòng trong phiếu.', 'items.*.ingredient_id.exists' => 'Nguyên liệu không tồn tại hoặc đã ngừng dùng.']);
 
         $import = DB::transaction(function () use ($r, $data) {
-            $ingredients = Ingredient::whereIn('id', array_column($data['items'], 'ingredient_id'))->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+            $ingredients = Ingredient::whereIn('id', array_column($data['items'], 'ingredient_id'))
+                ->where('active', true)->orderBy('id')->lockForUpdate()->get();
+            abort_if($ingredients->count() !== count($data['items']), 422, 'Nguyên liệu không tồn tại hoặc đã ngừng dùng.');
             $items = collect($data['items'])->map(fn ($i) => [
                 'ingredient_id' => $i['ingredient_id'],
                 'quantity' => round((float) $i['quantity'], 2),
@@ -95,9 +94,6 @@ class IngredientController extends Controller
                 'user_id' => $r->user()->id,
             ]);
             $import->items()->createMany($items->all());
-            foreach ($items as $item) {
-                $ingredients[$item['ingredient_id']]->increment('stock', $item['quantity']);
-            }
 
             return $import;
         });

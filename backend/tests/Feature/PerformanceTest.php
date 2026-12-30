@@ -62,7 +62,7 @@ class PerformanceTest extends TestCase
         [$product] = $this->fixture();
         $this->getJson('/api/products')->assertJsonPath('data.0.name', 'Trà đào');
         $this->getJson('/api/toppings')->assertJsonCount(0);
-        Sanctum::actingAs(User::factory()->create(['role' => 'admin']));
+        Sanctum::actingAs(User::factory()->create(['role' => User::ROLE_ADMIN]));
         $this->putJson('/api/admin/products/'.$product->id, ['name' => 'Trà đào cam sả', 'description' => 'Mới', 'category_id' => $product->category_id, 'variants' => [['size' => 'M', 'price' => 45000]]])->assertOk();
         $this->postJson('/api/admin/toppings', ['name' => 'Thạch', 'price' => 5000])->assertCreated();
         $this->getJson('/api/products')->assertJsonPath('data.0.name', 'Trà đào cam sả')->assertJsonPath('data.0.variants.0.price', 45000);
@@ -80,7 +80,7 @@ class PerformanceTest extends TestCase
         $make('2026-11-20 23:59:00');
         $make('2026-11-21 00:00:00');
         $make('2026-11-22 08:00:00');
-        Sanctum::actingAs(User::factory()->create(['role' => 'admin']));
+        Sanctum::actingAs(User::factory()->create(['role' => User::ROLE_ADMIN]));
         $this->getJson('/api/admin/orders?from=2026-11-20&to=2026-11-21')->assertOk()->assertJsonPath('total', 2);
     }
 }

@@ -1,9 +1,9 @@
-@import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500;1,600&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500;1,600&display=swap");
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 :root {
-  font-family: "DM Sans", sans-serif;
+  font-family: "Be Vietnam Pro", Arial, sans-serif;
   color: #173d2b;
   background: #fff;
   font-synthesis: none;
@@ -196,8 +196,9 @@ header {
 .nav-wrap nav {
   display: flex;
   gap: 32px;
-  font-size: 1rem;
-  font-weight: 500;
+  font-size: 1.125rem;
+  font-weight: 600;
+  white-space: nowrap;
 }
 .nav-wrap nav .active {
   color: #39845a;
@@ -208,23 +209,31 @@ header {
   gap: 19px;
 }
 .desktop-link {
-  font-size: 0.95rem;
+  font-size: 1.0625rem;
   font-weight: 500;
 }
 .cart-link {
   position: relative;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: #e5f3e9;
 }
 .cart-link span {
   position: absolute;
-  top: -8px;
-  right: -9px;
-  display: grid;
-  place-items: center;
-  background: #b9ebd4;
-  border-radius: 50%;
-  width: 17px;
-  height: 17px;
-  font-size: 0.65rem;
+  top: -5px;
+  right: -5px;
+  min-width: 20px;
+  padding: 0 5px;
+  line-height: 20px;
+  text-align: center;
+  background: #173d2b;
+  color: white;
+  border-radius: 12px;
+  font-size: 0.72rem;
+  font-weight: 700;
 }
 .mobile-toggle {
   display: none;
@@ -940,7 +949,8 @@ footer {
   border-right: 1px solid #e4eae3;
   position: fixed;
   inset: 0 auto 0 0;
-  padding: 32px 22px;
+  padding: 24px 18px 12px;
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   z-index: 30;
@@ -958,9 +968,9 @@ footer {
   display: flex;
   gap: 12px;
   align-items: center;
-  padding: 13px 14px;
-  font-size: 0.85rem;
-  color: #748078;
+  padding: 12px 10px;
+  font-size: 1rem;
+  color: #526358;
   border-radius: 7px;
 }
 .sidebar nav a.active {
@@ -986,20 +996,17 @@ footer {
   width: calc(100% - 245px);
 }
 .admin-top {
-  height: 82px;
-  border-bottom: 1px solid #e5eae3;
-  background: white;
-  padding: 0 38px;
   display: flex;
-  align-items: center;
   justify-content: space-between;
-  font-size: 0.8rem;
-  color: #839085;
-}
-.admin-top > div {
-  display: flex;
   align-items: center;
-  gap: 18px;
+}
+.admin-top button {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: #e5f3e9;
 }
 .admin-content {
   padding: 38px;
@@ -1138,9 +1145,86 @@ td button {
 .modal > .row-between {
   margin-bottom: 25px;
 }
+.price-history-link {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 5px;
+  font-weight: 600;
+  color: #236442;
+}
+.price-history-link:hover {
+  text-decoration: underline;
+}
+.price-history h3 {
+  margin: 0 0 16px;
+  overflow-wrap: anywhere;
+}
+.price-history th {
+  color: #526358;
+  font-size: 0.8rem;
+}
+.price-history td,
+.price-history th {
+  padding: 14px 10px;
+}
+.price-history td:last-child {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.price-history td:nth-child(2),
+.price-history td:nth-child(3) {
+  font-variant-numeric: tabular-nums;
+}
+.price-history td:nth-child(3) {
+  color: #236442;
+}
+@media (max-width: 700px) {
+  .price-history thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .price-history table,
+  .price-history tbody,
+  .price-history tr {
+    display: block;
+  }
+  .price-history tr {
+    padding: 10px 0;
+    border-top: 1px solid #d9e3dc;
+  }
+  .price-history td {
+    display: flex;
+    justify-content: space-between;
+    text-align: right;
+    white-space: normal;
+    gap: 10px;
+    padding: 5px 0;
+    border: 0;
+  }
+  .price-history td::before {
+    content: attr(data-label);
+    color: #526358;
+    flex-shrink: 0;
+  }
+  .price-history .pager {
+    gap: 8px;
+  }
+  .price-history .pager button {
+    padding: 8px;
+  }
+}
+.price-date {
+  display: block;
+  color: #526358;
+  margin-top: 4px;
+}
 .size-edit {
   display: grid;
-  grid-template-columns: 70px 1fr 1fr;
+  grid-template-columns: 1fr minmax(0, 1fr);
   gap: 14px;
   align-items: center;
   padding: 15px;
@@ -1170,6 +1254,17 @@ td button {
   }
   .hero {
     border-radius: 0 0 16px 16px;
+  }
+}
+@media (min-width: 761px) and (max-height: 780px) {
+  .sidebar nav {
+    gap: 4px;
+  }
+  .sidebar nav a {
+    padding-block: 9px;
+  }
+  .sidebar > .eyebrow {
+    margin-block: 24px 14px;
   }
 }
 @media (max-width: 1100px) {
@@ -1203,6 +1298,7 @@ td button {
   }
   .sidebar {
     width: 210px;
+    padding-inline: 10px;
   }
   .admin-main {
     margin-left: 210px;
@@ -1234,8 +1330,10 @@ td button {
   .announcement {
     font-size: 0.65rem;
   }
+}
+@media (max-width: 980px) {
   .nav-wrap {
-    padding: 18px 22px;
+    padding: 16px 20px;
   }
   .logo > span {
     font-size: 1.95rem;
@@ -1263,6 +1361,20 @@ td button {
   .desktop-link {
     display: none;
   }
+}
+@media (max-width: 400px) {
+  .nav-wrap {
+    gap: 8px;
+    padding-inline: 12px;
+  }
+  .nav-actions {
+    gap: 12px;
+  }
+  .logo > span {
+    font-size: 1.65rem;
+  }
+}
+@media (max-width: 760px) {
   .hero {
     grid-template-columns: 1fr;
   }
@@ -1429,7 +1541,7 @@ td button {
   }
   .sidebar nav a {
     padding: 10px;
-    font-size: 0.75rem;
+    font-size: 0.9375rem;
     white-space: nowrap;
   }
   .sidebar nav svg {
@@ -1442,11 +1554,7 @@ td button {
     margin-left: 0;
     width: 100%;
   }
-  .admin-top {
-    height: 60px;
-    padding: 0 20px;
-    font-size: 0.65rem;
-  }
+
   .admin-content {
     padding: 25px 18px;
   }
@@ -1477,8 +1585,11 @@ td button {
     font-size: 0.62rem;
   }
   .size-edit {
-    grid-template-columns: 45px 1fr 1fr;
+    padding: 12px;
     gap: 8px;
+  }
+  .size-edit > * {
+    min-width: 0;
   }
   .size-edit input {
     padding: 10px;
@@ -1487,9 +1598,6 @@ td button {
   .photo-note a {
     position: static;
     margin-top: 5px;
-  }
-  .admin-top > span {
-    max-width: 100px;
   }
   .footer-social {
     flex-direction: column;
@@ -1614,6 +1722,34 @@ td button {
   display: grid;
   place-items: center;
   box-shadow: 0 10px 30px rgb(23 61 43 / 30%);
+}
+.chat-fab[aria-expanded="false"] {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  width: auto;
+  height: 48px;
+  padding: 0 18px;
+  border-radius: 24px;
+  font-weight: 600;
+}
+.chat-fab span {
+  font-size: 0.95rem;
+}
+.chat-source {
+  display: block;
+  margin: 4px 8px;
+  font-size: 0.72rem;
+  color: #526358;
+}
+.chat-product select {
+  display: block;
+  margin-top: 4px;
+  padding: 4px 6px;
+  font-size: 0.8rem;
+  color: #255e3b;
+  background: #f5f8f3;
 }
 .chat-panel {
   position: fixed;
@@ -1809,12 +1945,16 @@ td button {
 
 /* Hiệu ứng chuyển trang */
 .page-transition {
-  animation: page-in 0.32s ease-out both;
+  animation: page-in 240ms cubic-bezier(0.2, 0.75, 0.25, 1) backwards;
+  --page-offset: 8px;
+}
+.page-transition.returning {
+  --page-offset: -4px;
 }
 @keyframes page-in {
   from {
-    opacity: 0;
-    transform: translateY(10px);
+    opacity: 0.6;
+    transform: translateY(var(--page-offset));
   }
   to {
     opacity: 1;
@@ -1827,8 +1967,30 @@ td button {
   }
 }
 /* Phiếu nhập nguyên liệu */
-.text-warn {
-  color: #c0702b;
+.import-summary + .tabs {
+  margin-bottom: 20px;
+}
+.import-summary ~ .section-title > input {
+  width: min(320px, 100%);
+}
+.import-summary {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+@media (max-width: 760px) {
+  .import-summary {
+    grid-template-columns: 1fr 1fr;
+  }
+  .import-summary > :last-child {
+    grid-column: 1 / -1;
+  }
+}
+@media (min-width: 641px) {
+  .import-form {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .import-form > :nth-child(n + 3) {
+    grid-column: 1 / -1;
+  }
 }
 .import-rows {
   display: flex;
@@ -1837,11 +1999,17 @@ td button {
 }
 .import-row {
   display: grid;
-  grid-template-columns: 2fr 1fr 1.2fr 1.1fr 34px;
+  grid-template-columns:
+    minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1.1fr)
+    34px;
   gap: 8px;
   align-items: center;
 }
+.import-row > * {
+  min-width: 0;
+}
 .import-row strong {
+  overflow-wrap: anywhere;
   font-size: 0.85rem;
   text-align: right;
 }
@@ -1853,11 +2021,21 @@ td button {
   align-self: flex-start;
 }
 .modal:has(.import-form) {
+  max-width: 760px;
   width: min(760px, calc(100vw - 32px));
 }
 @media (max-width: 640px) {
+  .import-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .import-row {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .import-row select {
+    grid-column: 1 / -1;
+  }
+  .import-row button {
+    justify-self: end;
   }
   .import-head {
     display: none;

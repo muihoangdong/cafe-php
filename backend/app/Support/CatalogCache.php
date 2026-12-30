@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\DB;
 /**
  * Cache dữ liệu đọc nhiều của thực đơn (danh mục, sản phẩm, topping, dữ liệu chatbot).
  *
- * Mỗi khóa gắn với một số phiên bản. Khi dữ liệu đổi (admin sửa món, đơn làm đổi tồn kho,
+ * Mỗi khóa gắn với một số phiên bản. Khi dữ liệu đổi (admin sửa món, cập nhật giá,
  * duyệt đánh giá…), chỉ cần tăng phiên bản: mọi khóa cũ bị bỏ qua và tự hết hạn sau TTL,
  * không phải tìm và xóa từng khóa.
  */

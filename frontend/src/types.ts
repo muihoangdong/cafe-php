@@ -2,7 +2,7 @@ export interface User {
   id: number;
   name: string;
   email: string;
-  role: "admin" | "customer";
+  role: 1 | 2;
   phone?: string;
   address?: string;
   is_blocked: boolean;
@@ -13,6 +13,20 @@ export interface Variant {
   id: number;
   size: string;
   price: number;
+  category_id?: number | null;
+  volume_ml?: number | null;
+  image?: string | null;
+  description?: string | null;
+  price_updated_at?: string | null;
+}
+export interface ProductPriceChange {
+  id: number;
+  size: string;
+  old_price: number;
+  new_price: number;
+  changed_at: string;
+  changed_by: number | null;
+  changed_by_name: string;
 }
 export interface Category {
   id: number;
@@ -31,8 +45,12 @@ export interface Product {
   category: Category;
   variants: Variant[];
   reviews?: Review[];
+  best_seller?: boolean;
+  reviews_count?: number;
+  reviews_avg_rating?: number | string | null;
 }
 export interface Review {
+  image?: string;
   id: number;
   rating: number;
   comment: string;
@@ -41,12 +59,23 @@ export interface Review {
   product: Product;
 }
 export interface Order {
+  cod_collected_at?: string;
+  delivery_zone?: string;
+  fulfillment: "pickup" | "delivery";
+  scheduled_at?: string;
+  shipping_fee: number;
+  deal_name?: string;
+  timeline?: Record<string, string>;
+  ready_at?: string;
+  points_used: number;
+  points_earned: number;
   id: number;
   code: string;
   status: string;
   total: number;
   payment_method: string;
   payment_status: string;
+  bank_payment?: { bank: string; account: string; name: string } | null;
   recipient: string;
   phone: string;
   address: string;
@@ -56,6 +85,7 @@ export interface Order {
   discount: number;
   voucher_code?: string | null;
   items: {
+    product_variant_id: number;
     id: number;
     name: string;
     size: string;
@@ -108,15 +138,12 @@ export interface Ingredient {
   id: number;
   name: string;
   unit: string;
-  stock: number;
-  min_stock: number;
   active: boolean;
-  low: boolean;
 }
 export interface IngredientList {
   data: Ingredient[];
   units: string[];
-  summary: { total: number; low: number; month_cost: number };
+  summary: { total: number; month_imports: number; month_cost: number };
 }
 export interface IngredientImport {
   id: number;

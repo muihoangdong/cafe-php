@@ -6,18 +6,11 @@ import {
   type FormEvent,
 } from "react";
 import { Link, useLocation } from "react-router-dom";
-import {
-  MessageCircle,
-  Send,
-  X,
-  Sparkles,
-  Plus,
-  History,
-  ArrowLeft,
-} from "lucide-react";
+import { Send, X, Plus, History, ArrowLeft } from "lucide-react";
 import { toast } from "sonner";
 import { api, message, money } from "./lib/api";
-import { useCart, normalizeItem, useAuth } from "./lib/store";
+import { photo, useShop, fly, useOffers, saving } from "./lib/shop";
+import { useCart, normalizeItem, useAuth, cartTotal } from "./lib/store";
 import { ChatError, streamChat } from "./lib/chat";
 import type {
   ChatConversation,
@@ -26,6 +19,7 @@ import type {
   Product,
 } from "./types";
 
+const assistantAvatar = "/tea/assistant-avatar.png";
 const greeting: ChatMessage = {
   role: "model",
   text: "Chào bạn, mình là trợ lý Zentea. Hôm nay bạn muốn uống gì? Mát lạnh, ít ngọt hay đậm vị cà phê?",
@@ -39,26 +33,52 @@ const ideas = [
 /** Mã hội thoại hiện tại. Nội dung nằm ở server nên mở lại trang, hay đăng nhập máy khác, vẫn thấy. */
 const STORAGE = "zentea-chat-id";
 
-function Suggestion({ product }: { product: Product }) {
+function Suggestion({
+  product,
+  onView,
+}: {
+  product: Product;
+  onView: () => void;
+}) {
   const add = useCart((s) => s.add);
+  const [size, setSize] = useState("M");
   const variant =
-    product.variants.find((v) => v.size === "M") || product.variants[0];
+    product.variants.find((v) => v.size === size) || product.variants[0];
   return (
     <div className="chat-product">
-      <img src={product.image} alt={product.name} loading="lazy" />
+      <img src={photo(product)} alt={product.name} loading="lazy" />
       <div>
-        <Link to={"/products/" + product.id}>{product.name}</Link>
-        <small>
-          {variant
-            ? "Size " + variant.size + " · " + money(variant.price)
-            : "Tạm hết"}
-        </small>
+        <Link to={"/products/" + product.id} onClick={onView}>
+          {product.name}
+        </Link>
+        <button
+          className="chat-config"
+          onClick={() => useShop.getState().show({ id: product.id, size })}
+        >
+          Đường, đá & topping
+        </button>
+        {variant ? (
+          <select
+            aria-label={"Chọn size " + product.name}
+            value={variant.size}
+            onChange={(e) => setSize(e.target.value)}
+          >
+            {product.variants.map((v) => (
+              <option key={v.id} value={v.size}>
+                Size {v.size} · {money(v.price)}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <small>Ngừng bán</small>
+        )}
       </div>
       <button
         aria-label={"Thêm " + product.name + " vào giỏ"}
         disabled={!variant}
-        onClick={() => {
+        onClick={(e) => {
           if (!variant) return;
+          fly(photo(product), e.currentTarget);
           add(
             normalizeItem({
               variant_id: variant.id,
@@ -67,7 +87,7 @@ function Suggestion({ product }: { product: Product }) {
               size: variant.size,
               price: variant.price,
               quantity: 1,
-              image: product.image,
+              image: variant.image || product.image,
             }),
           );
           toast.success("Đã thêm " + product.name + " vào giỏ");
@@ -89,6 +109,19 @@ const when = (iso: string | null) =>
       })
     : "";
 
+function CartOffer({ close }: { close: () => void }) {
+  const total = useCart((s) => cartTotal(s.items));
+  const { data = [] } = useOffers();
+  const best = data
+    .filter((o) => total >= o.min_order)
+    .sort((a, b) => saving(b, total) - saving(a, total))[0];
+  if (!total || !best) return null;
+  return (
+    <Link className="bot-offer" onClick={close} to="/cart">
+      Giỏ của bạn có thể giảm {money(saving(best, total))} với mã {best.code} →
+    </Link>
+  );
+}
 export function ChatWidget() {
   const userId = useAuth((s) => s.user?.id ?? null);
   const [open, setOpen] = useState(false);
@@ -172,6 +205,15 @@ export function ChatWidget() {
     });
   }, [messages, open, view]);
 
+  const { prompt, ask: clearPrompt } = useShop();
+  useEffect(() => {
+    if (prompt) {
+      setText(prompt);
+      setView("chat");
+      setOpen(true);
+      clearPrompt("");
+    }
+  }, [prompt, clearPrompt]);
   // Không che nút thanh toán trên trang đặt hàng.
   if (pathname.startsWith("/checkout")) return null;
 
@@ -192,7 +234,7 @@ export function ChatWidget() {
 
   async function ask(question: string) {
     const q = question.trim();
-    if (!q || busy) return;
+    if (!q || busy || loading) return;
     setMessages((m) => [
       ...m,
       { role: "user", text: q },
@@ -240,10 +282,18 @@ export function ChatWidget() {
     <>
       <button
         className="chat-fab"
-        aria-label={open ? "Đóng trợ lý" : "Mở trợ lý gợi ý món"}
+        aria-label={open ? "Đóng trợ lý Zentea" : "Mở trợ lý Zentea"}
+        aria-expanded={open}
         onClick={() => setOpen(!open)}
       >
-        {open ? <X /> : <MessageCircle />}
+        {open ? (
+          <X />
+        ) : (
+          <>
+            <img className="assistant-icon" src={assistantAvatar} alt="" />
+            <span>Zentea</span>
+          </>
+        )}
       </button>
       {open && (
         <section className="chat-panel" aria-label="Trợ lý gợi ý món Zentea">
@@ -257,11 +307,11 @@ export function ChatWidget() {
                 <ArrowLeft size={18} />
               </button>
             ) : (
-              <Sparkles size={18} />
+              <img className="assistant-icon" src={assistantAvatar} alt="" />
             )}
             <div>
               <strong>
-                {view === "history" ? "Hội thoại trước" : "Trợ lý Zentea"}
+                {view === "history" ? "Hội thoại trước" : "Trợ lý AI Zentea"}
               </strong>
               {view === "chat" && userId && (
                 <small>Gợi ý theo món bạn hay gọi</small>
@@ -311,8 +361,15 @@ export function ChatWidget() {
                     className={"chat-msg " + m.role}
                   >
                     <p>{m.text}</p>
+                    {m.source === "gemini" && (
+                      <small className="chat-source">Gemini AI</small>
+                    )}
                     {m.products?.map((p) => (
-                      <Suggestion key={p.id} product={p} />
+                      <Suggestion
+                        key={p.id}
+                        product={p}
+                        onView={() => setOpen(false)}
+                      />
                     ))}
                   </div>
                 ) : null,
@@ -333,6 +390,7 @@ export function ChatWidget() {
               )}
             </div>
           )}
+          {view === "chat" && <CartOffer close={() => setOpen(false)} />}
           <form
             onSubmit={(e: FormEvent) => {
               e.preventDefault();
@@ -347,7 +405,7 @@ export function ChatWidget() {
               onFocus={() => setView("chat")}
               onChange={(e) => setText(e.target.value)}
             />
-            <button aria-label="Gửi" disabled={busy || !text.trim()}>
+            <button aria-label="Gửi" disabled={busy || loading || !text.trim()}>
               <Send size={18} />
             </button>
           </form>

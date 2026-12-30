@@ -6,11 +6,20 @@ use Illuminate\Database\Eloquent\Model;
 
 class ProductVariant extends Model
 {
-    protected $guarded = ['id'];
+    protected $fillable = ['size', 'price', 'product_id'];
+
+    protected static function booted(): void
+    {
+        static::saving(function (ProductVariant $variant) {
+            if ($variant->isDirty('price')) {
+                $variant->price_updated_at = now();
+            }
+        });
+    }
 
     protected function casts(): array
     {
-        return [];
+        return ['price' => 'integer', 'volume_ml' => 'integer', 'price_updated_at' => 'datetime'];
     }
 
     public function product()

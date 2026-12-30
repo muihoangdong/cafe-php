@@ -1,0 +1,8 @@
+**/.env
+**/.env.*
+**/node_modules
+**/vendor
+**/storage
+**/dist
+.git
+production-backups

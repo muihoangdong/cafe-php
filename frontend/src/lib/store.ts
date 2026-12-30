@@ -1,3 +1,4 @@
+import { storedRole } from "./permissions";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import type { User, CartItem, Sugar, Ice, Topping } from "../types";
@@ -14,7 +15,19 @@ export const useAuth = create(
       set: (user, token) => set({ user, token }),
       clear: () => set({ user: null, token: null }),
     }),
-    { name: "zentea-auth" },
+    {
+      name: "zentea-auth",
+      merge: (saved, current) => {
+        const previous = saved as { user?: User; token?: string } | undefined;
+        return previous?.user && previous.token
+          ? {
+              ...current,
+              user: { ...previous.user, role: storedRole(previous.user.role) },
+              token: previous.token,
+            }
+          : current;
+      },
+    },
   ),
 );
 export const sugarLabel: Record<Sugar, string> = {

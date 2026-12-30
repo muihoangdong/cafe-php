@@ -1,0 +1,20 @@
+{$ZENTEA_DOMAIN} {
+    encode zstd gzip
+    header {
+        X-Content-Type-Options nosniff
+        Referrer-Policy strict-origin-when-cross-origin
+        X-Frame-Options SAMEORIGIN
+    }
+    handle /app/* {
+        reverse_proxy reverb:8080
+    }
+    @backend path /api/* /broadcasting/* /storage/* /up
+    handle @backend {
+        reverse_proxy nginx:80
+    }
+    handle {
+        root * /srv
+        try_files {path} /index.html
+        file_server
+    }
+}

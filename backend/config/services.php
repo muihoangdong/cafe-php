@@ -38,6 +38,19 @@ return [
         'connect_timeout' => (int) env('GEMINI_CONNECT_TIMEOUT', 3),
     ],
 
+    'google' => [
+        'client_id' => env('GOOGLE_CLIENT_ID'),
+        'client_secret' => env('GOOGLE_CLIENT_SECRET'),
+        'redirect_uri' => env('GOOGLE_REDIRECT_URI'),
+    ],
+
+    'sepay' => [
+        'bank' => env('SEPAY_BANK'),
+        'account' => env('SEPAY_ACCOUNT'),
+        'name' => env('SEPAY_ACCOUNT_NAME'),
+        'webhook_key' => env('SEPAY_WEBHOOK_KEY'),
+    ],
+
     'slack' => [
         'notifications' => [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),

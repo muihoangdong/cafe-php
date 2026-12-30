@@ -1,0 +1,6 @@
+.env
+.env.*
+vendor
+storage
+public/storage
+node_modules

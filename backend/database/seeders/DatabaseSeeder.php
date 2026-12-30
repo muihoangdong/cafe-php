@@ -14,7 +14,10 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
-        User::firstOrCreate(['email' => 'admin@zentea.local'], ['name' => 'Zentea Admin', 'password' => 'Zentea@123'])->forceFill(['role' => 'admin'])->save();
+        if (app()->isProduction()) {
+            throw new \RuntimeException('Không nạp tài khoản và dữ liệu demo vào production.');
+        }
+        User::firstOrCreate(['email' => 'admin@zentea.local'], ['name' => 'Zentea Admin', 'password' => 'Zentea@123'])->forceFill(['role' => User::ROLE_ADMIN])->save();
         User::firstOrCreate(['email' => 'khach@zentea.local'], ['name' => 'Minh Anh', 'password' => 'Zentea@123', 'phone' => '0901234567', 'address' => '123 Nguyễn Huệ, TP. Hồ Chí Minh']);
         $catalog = [
             ['Trà trái cây', 'Trà đào cam sả', 'Trà lài thơm dịu, đào ngọt thanh và sả tươi.', 42000, 'photo-1556679343-c7306c1976bc'],
@@ -33,12 +36,15 @@ class DatabaseSeeder extends Seeder
                 $p->variants()->firstOrCreate(['size' => $size], ['price' => $price + $j * 6000]);
             }
         }
+        $this->call(NguyenThaiHocMenuSeeder::class);
+        $this->call(OrganizeNguyenThaiHocMenuSeeder::class);
+        $this->call(CategorizeDrinksSeeder::class);
+        $this->call(PrintedMenuAdditionsSeeder::class);
         foreach ([['Trân châu đen', 6000], ['Trân châu trắng', 8000], ['Thạch đào', 7000], ['Kem cheese', 10000], ['Pudding trứng', 9000]] as [$name, $price]) {
             Topping::firstOrCreate(['name' => $name], ['price' => $price]);
         }
-        // Nguyên liệu mẫu: [tên, đơn vị, tồn, mức cảnh báo].
-        foreach ([['Trà lài', 'kg', 4, 2], ['Trà ô long', 'kg', 1.5, 2], ['Bột matcha', 'kg', 0.8, 1], ['Cà phê Robusta', 'kg', 6, 3], ['Sữa tươi', 'l', 24, 10], ['Sữa đặc', 'hộp', 8, 12], ['Đào ngâm', 'hộp', 10, 4], ['Đường cát', 'kg', 15, 5]] as [$name, $unit, $stock, $min]) {
-            Ingredient::firstOrCreate(['name' => $name], ['unit' => $unit, 'stock' => $stock, 'min_stock' => $min]);
+        foreach ([['Trà lài', 'kg'], ['Trà ô long', 'kg'], ['Bột matcha', 'kg'], ['Cà phê Robusta', 'kg'], ['Sữa tươi', 'l'], ['Sữa đặc', 'hộp'], ['Đào ngâm', 'hộp'], ['Đường cát', 'kg']] as [$name, $unit]) {
+            Ingredient::firstOrCreate(['name' => $name], ['unit' => $unit]);
         }
         Voucher::firstOrCreate(['code' => 'ZENTEA10'], ['description' => 'Giảm 10% tối đa 20.000đ cho đơn từ 50.000đ', 'type' => 'percent', 'value' => 10, 'max_discount' => 20000, 'min_order' => 50000]);
         Voucher::firstOrCreate(['code' => 'CHAOBAN'], ['description' => 'Giảm 15.000đ cho đơn từ 80.000đ', 'type' => 'fixed', 'value' => 15000, 'min_order' => 80000, 'usage_limit' => 100]);
